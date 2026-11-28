@@ -1,14 +1,19 @@
 ; Engine configuration file.
-; Godot 4.3+ Portrait True-Pixel Configuration (270x480)
+; Godot 4.3+ Portrait True-Pixel Configuration (270x480) — Sephiria Cozy Style
 
 config_version=5
 
 [application]
 
-config/name="PixelPackHeroes"
+config/name="BunnyvillePackHeroes"
 config/description="赛菲莉娅风清新童话像素 · 20秒草地爽刷 + 撕卡包升星 + 可拖拽星图天赋"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/main_scene="res://scenes/Main.tscn"
+
+[autoload]
+
+GameState="*res://autoload/GameState.gd"
+AudioManager="*res://autoload/AudioManager.gd"
 
 [display]
 
