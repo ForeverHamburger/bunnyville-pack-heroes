@@ -24,8 +24,12 @@ window/size/window_height_override=960
 window/size/resizable=true
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
-window/stretch/scale_mode="integer"
+window/stretch/scale_mode="fractional"
 window/handheld/orientation=1
+
+[gui]
+
+theme/custom_font="res://assets/fonts/pixel_cjk.otf"
 
 [input_devices]
 

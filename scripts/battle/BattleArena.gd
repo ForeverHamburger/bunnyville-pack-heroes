@@ -7,7 +7,7 @@ extends Node2D
 
 const VIEW_W := 270.0
 const VIEW_H := 480.0
-const ARENA_RECT := Rect2(8.0, 56.0, 254.0, 404.0)
+const ARENA_RECT := Rect2(8.0, 56.0, 254.0, 382.0)
 
 var _heroes_tex: Texture2D
 var _enemies_tex: Texture2D
