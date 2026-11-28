@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="PixelPackHeroes"
-config/description="暗黑奇幻像素风 · 20秒深渊爽刷 + 撕卡包升星 + 可拖拽暗夜星盘"
+config/description="赛菲莉娅风清新童话像素 · 20秒草地爽刷 + 撕卡包升星 + 可拖拽星图天赋"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/main_scene="res://scenes/Main.tscn"
 
@@ -33,4 +33,4 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true
-environment/defaults/default_clear_color=Color(0.055, 0.039, 0.098, 1)
+environment/defaults/default_clear_color=Color(0.455, 0.745, 0.388, 1)
