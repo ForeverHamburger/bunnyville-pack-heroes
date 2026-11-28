@@ -29,11 +29,19 @@ func _bake_all_clips() -> void:
 	_clips["mimic"] = _make_arpeggio([523.2, 659.3, 784.0, 1046.5], 0.065, "triangle", 0.32)
 	_clips["finish"] = _make_arpeggio([523.2, 659.3, 784.0, 1046.5], 0.09, "triangle", 0.35)
 	_clips["click"] = _make_sweep(560.0, 740.0, 0.05, "triangle", 0.25, 0.0)
+	# Tactile aluminum foil rip crinkle & metallic snap (holo.yashb.xyz inspired)
+	_clips["foil_rip"] = _make_foil_crinkle(0.055, 0.34)
+	_clips["pack_burst"] = _make_arpeggio([392.0, 523.2, 659.3, 1046.5], 0.055, "triangle", 0.38)
+	_clips["flip_common"] = _make_sweep(460.0, 620.0, 0.09, "triangle", 0.26, 0.14)
+	_clips["flip_rare"] = _make_arpeggio([523.2, 659.3, 784.0], 0.06, "triangle", 0.30)
+	_clips["flip_epic"] = _make_arpeggio([587.3, 740.0, 880.0, 1174.7], 0.06, "triangle", 0.34)
+	_clips["flip_legendary"] = _make_arpeggio([523.2, 659.3, 784.0, 1046.5, 1318.5, 1568.0], 0.055, "sine", 0.38)
+	_clips["star_up"] = _make_arpeggio([587.3, 740.0, 880.0, 1174.7, 1480.0], 0.055, "square", 0.24)
 	for i in range(PENTATONIC.size()):
 		var f: float = PENTATONIC[i]
 		_clips["coin_%d" % i] = _make_sweep(f, f * 1.25, 0.065, "triangle", 0.26, 0.0)
 
-func _play_clip(clip_name: String, vol_offset_db: float = 0.0) -> void:
+func _play_clip(clip_name: String, vol_offset_db: float = 0.0, pitch: float = 1.0) -> void:
 	if not bool(GameState.save_data.get("sound_enabled", true)):
 		return
 	if not _clips.has(clip_name):
@@ -41,6 +49,7 @@ func _play_clip(clip_name: String, vol_offset_db: float = 0.0) -> void:
 	var p := _pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
 	p.stream = _clips[clip_name]
+	p.pitch_scale = pitch
 	p.volume_db = -8.0 + vol_offset_db
 	p.play()
 
@@ -51,6 +60,27 @@ func play_crystal() -> void: _play_clip("crystal", -1.0)
 func play_mimic() -> void: _play_clip("mimic", 1.0)
 func play_finish() -> void: _play_clip("finish", 0.0)
 func play_click() -> void: _play_clip("click", -2.0)
+func play_foil_rip(progress: float) -> void: _play_clip("foil_rip", 0.5, 0.85 + progress * 0.65)
+func play_pack_burst() -> void: _play_clip("pack_burst", 1.0)
+func play_card_flip(rarity: String) -> void: _play_clip("flip_" + rarity, 0.0)
+func play_star_up() -> void: _play_clip("star_up", -1.0)
+
+func _make_foil_crinkle(dur: float, amp: float) -> AudioStreamWAV:
+	var count := maxi(256, int(SAMPLE_RATE * dur))
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var prev := 0.0
+	for i in range(count):
+		var t := float(i) / float(count)
+		# Crisp high-passed aluminum foil crackle bursts
+		var n := randf_range(-1.0, 1.0)
+		var hp := n - prev * 0.82
+		prev = n
+		var burst := 1.0 if randf() > 0.32 else 0.18
+		var env := sin(t * PI) * burst
+		var s16 := int(clampf(hp * env * amp, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, s16)
+	return _wrap_wav(data)
 
 func play_coin() -> void:
 	var now_ms := Time.get_ticks_msec()
