@@ -64,11 +64,10 @@ void fragment() {
 	// Edge rim catchlight
 	float edge = smoothstep(0.42, 0.50, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
 
-	vec3 final_rgb = base.rgb;
-	final_rgb += foil_col * foil_strength * (0.28 + length(tilt) * 0.42);
-	final_rgb += vec3(1.0, 0.98, 0.90) * glare;
-	final_rgb += (rarity_tint.rgb * 0.6 + vec3(0.45)) * sparkle;
-	final_rgb += rarity_tint.rgb * edge * foil_strength * 0.35;
+	vec3 final_rgb = mix(base.rgb, foil_col, clamp(foil_strength * (0.22 + length(tilt) * 0.24), 0.0, 0.52));
+	final_rgb = mix(final_rgb, vec3(1.0, 0.99, 0.94), glare * 0.45);
+	final_rgb += (rarity_tint.rgb * 0.5 + vec3(0.5)) * sparkle * 0.85;
+	final_rgb = mix(final_rgb, rarity_tint.rgb, edge * clamp(foil_strength, 0.0, 1.0) * 0.45);
 
 	COLOR = vec4(final_rgb, base.a);
 }
