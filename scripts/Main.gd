@@ -213,6 +213,7 @@ func _switch_to(target: String) -> void:
 
 	if _current_view != null:
 		add_child(_current_view)
+	AudioManager.play_bgm("battle" if target == "battle" else "hub")
 	_update_chrome_visibility()
 	_refresh_chrome()
 

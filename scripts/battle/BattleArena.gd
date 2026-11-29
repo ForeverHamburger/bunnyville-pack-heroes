@@ -1,13 +1,14 @@
 class_name BattleArena
 extends Node2D
 
-## Soul Knight Prequel x Sephiria HD (540x960) 20-Second Sunlit Meadow Battle Engine!
-## Stage 1 + Stage 2 Full Pixel Animation & Juice Overhaul:
-## - 6-hero seamless 6-frame pixel animations (idle blink, 4-step run, attack lunge)
-## - 60fps independent pixel weapon swings (anticipation -> strike -> follow-through)
-## - Elastic facing flip, footstep cozy pixel dust puffs, high-speed/combo pixel afterimages
-## - 6-enemy 4-frame seamless pixel animations + pop smoke clouds + bouncy pixel chunks
-## - Full pixel-art sprite-sheet VFX for all 6 skills + crit hitstop + outlined pop numbers!
+## Stage 3 + Virtual Joystick + Explorable Sephiria Woodland Map Battle Engine!
+## - 1440x1440 handcrafted Bunnyville Sunlit Meadow map (central stone plaza, crossroads,
+##   oak trees/bushes with solid collision, 92 swaying interactive grass tufts, breeze pads,
+##   drifting cloud shadows, fluttering butterflies, wooden perimeter fences)
+## - Floating Virtual Joystick (touch/mouse drag) + WASD/Arrow keys + smooth Camera2D follow
+## - Real-time Corner Minimap showing player, obstacles, breeze pads, Mimics, and Boss!
+## - Giant Sprout Slime King Boss encounter with dedicated top HP bar & charge jump-slam!
+## - All Stage 1+2 Soul Knight Prequel 6-frame hero anims, 60fps weapons, pixel VFX & hitstop!
 
 signal request_packs
 signal request_talents
@@ -15,14 +16,20 @@ signal request_hub
 
 const VIEW_W := 540.0
 const VIEW_H := 960.0
-const ARENA_RECT := Rect2(14.0, 108.0, 512.0, 814.0)
+const WORLD_W := 1440.0
+const WORLD_H := 1440.0
+const WORLD_RECT := Rect2(48.0, 48.0, WORLD_W - 96.0, WORLD_H - 96.0)
 const VFX_FRAME_SIZE := 96.0
 const RUN_CYCLE := [2, 3, 4, 3]
+const PLAYER_BASE_SPEED := 238.0
+const JOY_MAX_R := 56.0
+const JOY_DEFAULT_POS := Vector2(270.0, 816.0)
 
 var _heroes_anim_tex: Texture2D
 var _enemies_anim_tex: Texture2D
 var _weapons_tex: Texture2D
 var _vfx_tex: Texture2D
+var _env_tex: Texture2D
 var _hit_shader: Shader
 
 var _stats: Dictionary = {}
@@ -31,10 +38,21 @@ var _duration: float = 20.0
 var _running: bool = false
 var _vacuum_triggered: bool = false
 var _starfall_triggered: bool = false
+var _boss_spawned: bool = false
+var _boss_slain: bool = false
+var _boss_ref: BattleEnemy = null
 
-var _cursor_pos: Vector2 = Vector2(270.0, 510.0)
-var _target_pos: Vector2 = Vector2(270.0, 510.0)
-var _pointer_down: bool = false
+# Player & Virtual Joystick state
+var _player_pos: Vector2 = Vector2(WORLD_W * 0.5, WORLD_H * 0.5)
+var _player_vel: Vector2 = Vector2.ZERO
+var _move_dir: Vector2 = Vector2.ZERO
+var _speed_boost_t: float = 0.0
+
+var _joy_active: bool = false
+var _joy_touch_id: int = -1
+var _joy_origin: Vector2 = JOY_DEFAULT_POS
+var _joy_knob: Vector2 = JOY_DEFAULT_POS
+var _joy_vec: Vector2 = Vector2.ZERO
 
 var _spawn_timer: float = 0.1
 var _mimic_timer: float = 5.5
@@ -61,11 +79,18 @@ var _afterimages: Array[Dictionary] = []
 var _dust_puffs: Array[Dictionary] = []
 var _particles: Array[Dictionary] = []
 var _float_texts: Array[Dictionary] = []
-var _daisies: Array[Dictionary] = []
+
+# Handcrafted Sephiria Map Environment Data
+var _obstacles: Array[Dictionary] = []
+var _grass_tufts: Array[Dictionary] = []
+var _breeze_pads: Array[Dictionary] = []
+var _clouds: Array[Dictionary] = []
+var _butterflies: Array[Dictionary] = []
 var _pollen: Array[Dictionary] = []
 
 var _camera: Camera2D
 var _hud_layer: CanvasLayer
+var _hud_overlay: Control
 var _lbl_gold: Label
 var _lbl_crystal: Label
 var _lbl_timer: Label
@@ -73,6 +98,8 @@ var _timer_bar: ProgressBar
 var _lbl_kills: Label
 var _lbl_banner: Label
 var _banner_timer: float = 0.0
+var _boss_bar_panel: PanelContainer
+var _boss_bar: ProgressBar
 var _summary_backdrop: ColorRect
 var _summary_body: Label
 
@@ -81,29 +108,101 @@ func _ready() -> void:
 	_enemies_anim_tex = load("res://assets/sprites/enemies_anim.png")
 	_weapons_tex = load("res://assets/sprites/weapons_atlas.png")
 	_vfx_tex = load("res://assets/sprites/vfx_atlas.png")
+	_env_tex = load("res://assets/sprites/env_atlas.png")
 	_hit_shader = load("res://shaders/hit_flash.gdshader")
 
 	_camera = Camera2D.new()
-	_camera.position = Vector2(VIEW_W * 0.5, VIEW_H * 0.5)
+	_camera.position = Vector2(WORLD_W * 0.5, WORLD_H * 0.5)
 	add_child(_camera)
 
-	_seed_meadow_decor()
+	_build_map_world()
 	_build_hud()
 	start_run()
 
-func _seed_meadow_decor() -> void:
+# ==============================================================================
+# HANDCRAFTED SEPHIRIA WOODLAND MAP LAYOUT (1440 x 1440)
+# ==============================================================================
+func _build_map_world() -> void:
+	_obstacles.clear()
+	_grass_tufts.clear()
+	_breeze_pads.clear()
+	_clouds.clear()
+	_butterflies.clear()
+	_pollen.clear()
+
+	# 1. Strategic woodland landmarks & cover (4 quadrants around central stone plaza & crossroads)
+	var tree_spots := [
+		# Inner scenic quadrant oak trees (form cozy cover lanes)
+		Vector2(450, 440), Vector2(990, 440), Vector2(450, 1000), Vector2(990, 1000),
+		# Outer forest grove clusters
+		Vector2(210, 230), Vector2(540, 210), Vector2(900, 210), Vector2(1230, 230),
+		Vector2(210, 520), Vector2(1230, 520), Vector2(210, 920), Vector2(1230, 920),
+		Vector2(220, 1210), Vector2(540, 1230), Vector2(900, 1230), Vector2(1220, 1210),
+	]
+	for p in tree_spots:
+		_obstacles.append({ "kind": "tree", "env_idx": 0, "pos": p, "radius": 28.0, "scale": 1.48 })
+
+	var bush_spots := [
+		Vector2(560, 560), Vector2(880, 560), Vector2(560, 880), Vector2(880, 880),
+		Vector2(360, 290), Vector2(1080, 290), Vector2(360, 1150), Vector2(1080, 1150),
+	]
+	for p in bush_spots:
+		_obstacles.append({ "kind": "bush", "env_idx": 1, "pos": p, "radius": 22.0, "scale": 1.10 })
+
+	var rock_spots := [
+		Vector2(330, 560), Vector2(1110, 560), Vector2(330, 880), Vector2(1110, 880),
+	]
+	for p in rock_spots:
+		_obstacles.append({ "kind": "rock", "env_idx": 5, "pos": p, "radius": 20.0, "scale": 1.0 })
+
+	# 2. East & West Breeze Speed Pads (rewards exploring with the joystick!)
+	_breeze_pads.append({ "pos": Vector2(310.0, 720.0), "cd": 0.0 })
+	_breeze_pads.append({ "pos": Vector2(1130.0, 720.0), "cd": 0.0 })
+	_breeze_pads.append({ "pos": Vector2(720.0, 310.0), "cd": 0.0 })
+	_breeze_pads.append({ "pos": Vector2(720.0, 1130.0), "cd": 0.0 })
+
+	# 3. 92 Interactive Swaying Pixel Grass & Wildflower Tufts (bend when stepped on!)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20260731
-	for i in range(48):
-		_daisies.append({
-			"pos": Vector2(rng.randf_range(34.0, 506.0), rng.randf_range(130.0, 895.0)),
-			"color": Color("#fffdf2") if i % 3 != 0 else (Color("#ffd1dc") if i % 2 == 0 else Color("#fff099")),
+	rng.seed = 20261129
+	for i in range(96):
+		var gp := Vector2(rng.randf_range(95.0, WORLD_W - 95.0), rng.randf_range(95.0, WORLD_H - 95.0))
+		# Avoid central stone plaza & roads
+		if gp.distance_to(Vector2(720.0, 720.0)) < 115.0:
+			continue
+		if absf(gp.x - 720.0) < 42.0 or absf(gp.y - 720.0) < 42.0:
+			continue
+		_grass_tufts.append({
+			"pos": gp,
+			"env_idx": 4 if i % 3 == 0 else 3,
+			"bend": 0.0,
+			"bend_vel": 0.0,
 			"phase": rng.randf() * TAU,
+			"scale": rng.randf_range(0.62, 0.84),
 		})
-	for i in range(20):
+
+	# 4. Soft drifting meadow cloud shadows
+	for i in range(6):
+		_clouds.append({
+			"pos": Vector2(rng.randf_range(0.0, WORLD_W), rng.randf_range(0.0, WORLD_H)),
+			"rx": rng.randf_range(135.0, 220.0),
+			"ry": rng.randf_range(68.0, 108.0),
+			"speed": rng.randf_range(18.0, 32.0),
+		})
+
+	# 5. Fluttering pixel butterflies across the meadow
+	var bcols: Array[Color] = [Color("#fff380"), Color("#ffb3d9"), Color("#a6e8ff")]
+	for i in range(9):
+		_butterflies.append({
+			"home": Vector2(rng.randf_range(180.0, WORLD_W - 180.0), rng.randf_range(180.0, WORLD_H - 180.0)),
+			"phase": rng.randf() * TAU,
+			"col": bcols[i % bcols.size()],
+		})
+
+	# 6. Golden sunlit pollen motes
+	for i in range(36):
 		_pollen.append({
-			"pos": Vector2(rng.randf_range(24.0, 516.0), rng.randf_range(120.0, 910.0)),
-			"speed": rng.randf_range(14.0, 30.0),
+			"pos": Vector2(rng.randf_range(60.0, WORLD_W - 60.0), rng.randf_range(60.0, WORLD_H - 60.0)),
+			"speed": rng.randf_range(14.0, 28.0),
 			"phase": rng.randf() * TAU,
 		})
 
@@ -145,9 +244,17 @@ func _build_hud() -> void:
 	_hud_layer.layer = 10
 	add_child(_hud_layer)
 
+	# Screen-space overlay for Virtual Joystick & Corner Minimap!
+	_hud_overlay = Control.new()
+	_hud_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_overlay.draw.connect(_draw_screen_overlay)
+	_hud_layer.add_child(_hud_overlay)
+
+	# Top Warm Oak & Cream Parchment HUD Bar
 	var top := PanelContainer.new()
 	top.position = Vector2(10, 10)
-	top.size = Vector2(VIEW_W - 20, 88)
+	top.size = Vector2(VIEW_W - 20, 84)
 	top.add_theme_stylebox_override("panel", _make_style(Color("#f8eed8"), Color("#8c583a"), 3, 10))
 	_hud_layer.add_child(top)
 
@@ -158,17 +265,17 @@ func _build_hud() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(left)
-	_lbl_gold = _make_label("金币 +0", 20, Color("#b86812"))
-	_lbl_crystal = _make_label("魔晶 +0", 20, Color("#217eb3"))
+	_lbl_gold = _make_label("金币 +0", 19, Color("#b86812"))
+	_lbl_crystal = _make_label("魔晶 +0", 19, Color("#217eb3"))
 	left.add_child(_lbl_gold)
 	left.add_child(_lbl_crystal)
 
 	var center := VBoxContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 6)
+	center.add_theme_constant_override("separation", 5)
 	hb.add_child(center)
-	_lbl_timer = _make_label("20.0s", 28, Color("#3d261c"))
+	_lbl_timer = _make_label("20.0s", 26, Color("#3d261c"))
 	_lbl_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(_lbl_timer)
 
@@ -177,7 +284,7 @@ func _build_hud() -> void:
 	_timer_bar.max_value = 100.0
 	_timer_bar.value = 100.0
 	_timer_bar.show_percentage = false
-	_timer_bar.custom_minimum_size = Vector2(170, 14)
+	_timer_bar.custom_minimum_size = Vector2(166, 13)
 	_timer_bar.add_theme_stylebox_override("background", _make_style(Color("#dfd1b4"), Color("#3d261c"), 2, 4))
 	_timer_bar.add_theme_stylebox_override("fill", _make_style(Color("#5cb85c"), Color("#3d261c"), 0, 3))
 	center.add_child(_timer_bar)
@@ -186,27 +293,54 @@ func _build_hud() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(right)
-	_lbl_kills = _make_label("击破 0", 20, Color("#5c3a25"))
+	_lbl_kills = _make_label("击破 0", 19, Color("#5c3a25"))
 	_lbl_kills.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(_lbl_kills)
 
-	var bot := PanelContainer.new()
-	bot.position = Vector2(0, VIEW_H - 36)
-	bot.size = Vector2(VIEW_W, 36)
-	bot.add_theme_stylebox_override("panel", _make_style(Color("#6e452b"), Color("#3d261c"), 2, 0))
-	_hud_layer.add_child(bot)
-	var tip := _make_label("单指滑动 / 移动鼠标操控兔村小队 · 已解锁伙伴全自动连招", 15, Color("#fff6de"))
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bot.add_child(tip)
+	# Dedicated Giant Sprout Slime King Boss HP Bar (hidden until Boss spawns!)
+	_boss_bar_panel = PanelContainer.new()
+	_boss_bar_panel.position = Vector2(14, 102)
+	_boss_bar_panel.size = Vector2(396, 54)
+	_boss_bar_panel.add_theme_stylebox_override("panel", _make_style(Color(0.99, 0.94, 0.84, 0.95), Color("#c94132"), 3, 10))
+	_boss_bar_panel.visible = false
+	_hud_layer.add_child(_boss_bar_panel)
 
-	_lbl_banner = _make_label("", 20, Color("#3d261c"))
+	var bvb := VBoxContainer.new()
+	bvb.add_theme_constant_override("separation", 3)
+	_boss_bar_panel.add_child(bvb)
+	var btitle := _make_label("★ 森林大王 · 巨型草芽史莱姆王 ★", 14, Color("#a82c1e"))
+	btitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bvb.add_child(btitle)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.min_value = 0.0
+	_boss_bar.max_value = 100.0
+	_boss_bar.value = 100.0
+	_boss_bar.show_percentage = false
+	_boss_bar.custom_minimum_size = Vector2(356, 14)
+	_boss_bar.add_theme_stylebox_override("background", _make_style(Color("#3d261c"), Color("#3d261c"), 2, 4))
+	_boss_bar.add_theme_stylebox_override("fill", _make_style(Color("#ef4444"), Color("#ffca4b"), 1, 3))
+	bvb.add_child(_boss_bar)
+
+	# Alert Banner
+	_lbl_banner = _make_label("", 19, Color("#3d261c"))
 	_lbl_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_banner.position = Vector2(36, 118)
-	_lbl_banner.size = Vector2(VIEW_W - 72, 44)
+	_lbl_banner.position = Vector2(20, 162)
+	_lbl_banner.size = Vector2(390, 42)
 	_lbl_banner.add_theme_stylebox_override("normal", _make_style(Color(0.99, 0.95, 0.85, 0.95), Color("#c98838"), 3, 10))
 	_lbl_banner.visible = false
 	_hud_layer.add_child(_lbl_banner)
 
+	# Bottom compact tip strip
+	var bot := PanelContainer.new()
+	bot.position = Vector2(0, VIEW_H - 34)
+	bot.size = Vector2(VIEW_W, 34)
+	bot.add_theme_stylebox_override("panel", _make_style(Color("#6e452b"), Color("#3d261c"), 2, 0))
+	_hud_layer.add_child(bot)
+	var tip := _make_label("拖动虚拟轮盘 / WASD 走位探索兔村大草地 · 踩风环加速 · 14s迎战大王", 13, Color("#fff6de"))
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bot.add_child(tip)
+
+	# Summary Overlay
 	_summary_backdrop = ColorRect.new()
 	_summary_backdrop.position = Vector2.ZERO
 	_summary_backdrop.size = Vector2(VIEW_W, VIEW_H)
@@ -228,7 +362,7 @@ func _build_hud() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 
-	_summary_body = _make_label("", 20, Color("#3d261c"))
+	_summary_body = _make_label("", 19, Color("#3d261c"))
 	_summary_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(_summary_body)
@@ -296,10 +430,26 @@ func start_run() -> void:
 	_running = true
 	_vacuum_triggered = false
 	_starfall_triggered = false
+	_boss_spawned = false
+	_boss_slain = false
+	_boss_ref = null
+	_boss_bar_panel.visible = false
 	_summary_backdrop.visible = false
 
-	_cursor_pos = ARENA_RECT.get_center()
-	_target_pos = _cursor_pos
+	_player_pos = Vector2(WORLD_W * 0.5, WORLD_H * 0.5)
+	_player_vel = Vector2.ZERO
+	_move_dir = Vector2.ZERO
+	_speed_boost_t = 0.0
+	_joy_active = false
+	_joy_touch_id = -1
+	_joy_origin = JOY_DEFAULT_POS
+	_joy_knob = JOY_DEFAULT_POS
+	_joy_vec = Vector2.ZERO
+	_camera.position = _player_pos
+
+	for bp in _breeze_pads:
+		bp["cd"] = 0.0
+
 	_gold_earned = 0
 	_crystals_earned = 0
 	_kills = 0
@@ -308,12 +458,11 @@ func start_run() -> void:
 	_combo_timer = 0.0
 	_max_combo = 0
 	_spawn_timer = 0.08
-	_mimic_timer = maxf(3.8, 7.2 - float(_stats["mimic_chance"]) * 5.0)
+	_mimic_timer = maxf(3.8, 7.0 - float(_stats["mimic_chance"]) * 5.0)
 	_shake_trauma = 0.0
 	_hitstop_timer = 0.0
 	_hitstop_cd = 0.0
 
-	# Spawn ALL unlocked woodland heroes with 6-frame body + 60fps independent pixel weapon!
 	var unlocked := GameState.get_unlocked_heroes()
 	for i in range(unlocked.size()):
 		var hid := unlocked[i]
@@ -330,14 +479,13 @@ func start_run() -> void:
 		sp.z_index = 12
 		add_child(sp)
 
-		# Independent 60fps Soul Knight Prequel weapon sprite!
 		var wsp := Sprite2D.new()
 		wsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var watlas := AtlasTexture.new()
 		watlas.atlas = _weapons_tex
 		watlas.region = Rect2(h_idx * 64, 0, 64, 64)
 		wsp.texture = watlas
-		wsp.scale = Vector2(0.82, 0.82)
+		wsp.scale = Vector2(0.62, 0.62)
 		wsp.z_index = 14
 		wsp.visible = false
 		add_child(wsp)
@@ -348,8 +496,8 @@ func start_run() -> void:
 			"accent": Color(def["accent"]),
 			"cd": 0.12 + i * 0.12,
 			"bounce": 0.0,
-			"pos": _cursor_pos,
-			"prev_pos": _cursor_pos,
+			"pos": _player_pos,
+			"prev_pos": _player_pos,
 			"sprite": sp,
 			"atlas": atlas,
 			"weapon": wsp,
@@ -367,9 +515,9 @@ func start_run() -> void:
 			"afterimage_cd": 0.0,
 		})
 
-	for _i in range(7):
-		_spawn_enemy("slime")
-	_show_banner("兔村草地开刷 · 滑动操控 %d 位伙伴横扫小怪!" % _squad.size(), 2.0)
+	for _i in range(9):
+		_spawn_enemy_around_player("slime")
+	_show_banner("拖动轮盘 / WASD 走位探索兔村大草地!", 2.2)
 
 func _show_banner(msg: String, dur: float) -> void:
 	_lbl_banner.text = msg
@@ -389,40 +537,88 @@ func _spawn_vfx_anim(row: int, pos: Vector2, rot: float, sc: float, dur: float, 
 		"tint": tint,
 	})
 
+# ==============================================================================
+# FLOATING VIRTUAL JOYSTICK + WASD INPUT
+# ==============================================================================
 func _input(event: InputEvent) -> void:
 	if not _running:
 		return
+
 	if event is InputEventScreenTouch:
-		_pointer_down = event.pressed
-		if event.pressed: _set_target(event.position)
+		if event.pressed and event.position.y > 100.0 and event.position.y < VIEW_H - 32.0:
+			if not _joy_active:
+				_joy_active = true
+				_joy_touch_id = event.index
+				_joy_origin = Vector2(clampf(event.position.x, 76.0, VIEW_W - 76.0), clampf(event.position.y, 240.0, VIEW_H - 102.0))
+				_joy_knob = _joy_origin
+				_joy_vec = Vector2.ZERO
+		elif not event.pressed and event.index == _joy_touch_id:
+			_release_joystick()
 	elif event is InputEventScreenDrag:
-		_set_target(event.position)
+		if _joy_active and event.index == _joy_touch_id:
+			_update_joystick(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_pointer_down = event.pressed
-		if event.pressed: _set_target(event.position)
-	elif event is InputEventMouseMotion:
-		if _pointer_down or ARENA_RECT.has_point(event.position):
-			_set_target(event.position)
+		if event.pressed and event.position.y > 100.0 and event.position.y < VIEW_H - 32.0:
+			_joy_active = true
+			_joy_touch_id = -99
+			_joy_origin = Vector2(clampf(event.position.x, 76.0, VIEW_W - 76.0), clampf(event.position.y, 240.0, VIEW_H - 102.0))
+			_joy_knob = _joy_origin
+			_joy_vec = Vector2.ZERO
+		elif not event.pressed and _joy_touch_id == -99:
+			_release_joystick()
+	elif event is InputEventMouseMotion and _joy_active and _joy_touch_id == -99:
+		_update_joystick(event.position)
 
-func _set_target(p: Vector2) -> void:
-	_target_pos.x = clampf(p.x, ARENA_RECT.position.x + 28.0, ARENA_RECT.end.x - 28.0)
-	_target_pos.y = clampf(p.y, ARENA_RECT.position.y + 28.0, ARENA_RECT.end.y - 28.0)
+func _update_joystick(screen_pos: Vector2) -> void:
+	var delta := screen_pos - _joy_origin
+	var len_d := delta.length()
+	if len_d > JOY_MAX_R:
+		delta = (delta / len_d) * JOY_MAX_R
+	_joy_knob = _joy_origin + delta
+	_joy_vec = delta / JOY_MAX_R
+	if _joy_vec.length() < 0.12:
+		_joy_vec = Vector2.ZERO
 
+func _release_joystick() -> void:
+	_joy_active = false
+	_joy_touch_id = -1
+	_joy_vec = Vector2.ZERO
+
+func _sample_keyboard_dir() -> Vector2:
+	var kb := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): kb.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): kb.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): kb.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): kb.y += 1.0
+	return kb.normalized() if kb.length() > 0.01 else Vector2.ZERO
+
+# ==============================================================================
+# MAIN SIMULATION LOOP
+# ==============================================================================
 func _process(dt: float) -> void:
+	# Ambient clouds & sunlit pollen
+	for c in _clouds:
+		var cp: Vector2 = c["pos"]
+		cp.x += float(c["speed"]) * dt
+		cp.y += float(c["speed"]) * 0.25 * dt
+		if cp.x > WORLD_W + 240.0: cp.x = -240.0
+		if cp.y > WORLD_H + 140.0: cp.y = -140.0
+		c["pos"] = cp
+
 	for p in _pollen:
 		p["phase"] = float(p["phase"]) + dt * 1.4
 		var pos: Vector2 = p["pos"]
 		pos.y -= float(p["speed"]) * dt
 		pos.x += sin(float(p["phase"])) * 14.0 * dt
-		if pos.y < ARENA_RECT.position.y:
-			pos.y = ARENA_RECT.end.y
+		if pos.y < WORLD_RECT.position.y:
+			pos.y = WORLD_RECT.end.y
 		p["pos"] = pos
 
 	if not _running:
 		queue_redraw()
+		_hud_overlay.queue_redraw()
 		return
 
-	# Crisp Soul Knight Prequel Hitstop (26ms brief freeze on big crits with cooldown guard)
 	if _hitstop_cd > 0.0:
 		_hitstop_cd = maxf(0.0, _hitstop_cd - dt)
 	if _hitstop_timer > 0.0:
@@ -431,6 +627,7 @@ func _process(dt: float) -> void:
 			var mag := _shake_trauma * _shake_trauma * 10.0
 			_camera.offset = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
 		queue_redraw()
+		_hud_overlay.queue_redraw()
 		return
 
 	_elapsed += dt
@@ -446,31 +643,90 @@ func _process(dt: float) -> void:
 		if _combo_timer <= 0.0:
 			_combo = 0
 
+	if _speed_boost_t > 0.0:
+		_speed_boost_t = maxf(0.0, _speed_boost_t - dt)
+
+	# Combine Virtual Joystick + Keyboard WASD!
+	var kb_dir := _sample_keyboard_dir()
+	var input_vec := kb_dir if kb_dir.length() > 0.05 else _joy_vec
+	if not _joy_active:
+		_joy_origin = _joy_origin.lerp(JOY_DEFAULT_POS, minf(1.0, dt * 12.0))
+		_joy_knob = _joy_origin + kb_dir * JOY_MAX_R * 0.85
+
+	var move_speed := PLAYER_BASE_SPEED * (1.48 if _speed_boost_t > 0.0 else 1.0)
+	var target_vel := input_vec * move_speed
+	_player_vel = _player_vel.lerp(target_vel, 1.0 - exp(-15.0 * dt))
+	if input_vec.length() > 0.05:
+		_move_dir = input_vec.normalized()
+	_player_pos += _player_vel * dt
+
+	# Solid woodland obstacle collision sliding (oak trees, bushes, mossy rocks)
+	for obs in _obstacles:
+		var op: Vector2 = obs["pos"]
+		var min_d := float(obs["radius"]) + 24.0
+		var diff := _player_pos - op
+		var d := diff.length()
+		if d > 0.01 and d < min_d:
+			_player_pos = op + (diff / d) * min_d
+
+	_player_pos.x = clampf(_player_pos.x, WORLD_RECT.position.x + 28.0, WORLD_RECT.end.x - 28.0)
+	_player_pos.y = clampf(_player_pos.y, WORLD_RECT.position.y + 28.0, WORLD_RECT.end.y - 28.0)
+
+	# Check Breeze Speed Pads!
+	for bp in _breeze_pads:
+		bp["cd"] = maxf(0.0, float(bp["cd"]) - dt)
+		var bpos: Vector2 = bp["pos"]
+		if float(bp["cd"]) <= 0.0 and _player_pos.distance_to(bpos) <= 44.0:
+			bp["cd"] = 4.5
+			_speed_boost_t = 3.2
+			AudioManager.play_breeze()
+			_spawn_vfx_anim(1, bpos, 0.0, 1.15, 0.28, 0, 5, Color("#8cf5d8"))
+			_show_banner("❖ 踩中微风花环! 移速飙升 3 秒! ❖", 1.5)
+
+	# Smooth Camera2D follow with gentle look-ahead & strict map clamping!
+	var cam_target := _player_pos + _move_dir * (30.0 if _player_vel.length() > 40.0 else 0.0)
+	cam_target.x = clampf(cam_target.x, VIEW_W * 0.5, WORLD_W - VIEW_W * 0.5)
+	cam_target.y = clampf(cam_target.y, VIEW_H * 0.5, WORLD_H - VIEW_H * 0.5)
+	_camera.position = _camera.position.lerp(cam_target, 1.0 - exp(-8.5 * dt))
+
 	if _shake_trauma > 0.0:
 		_shake_trauma = maxf(0.0, _shake_trauma - dt * 3.0)
-		var mag := _shake_trauma * _shake_trauma * 9.5
+		var mag := _shake_trauma * _shake_trauma * 10.5
 		_camera.offset = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
 	else:
 		_camera.offset = Vector2.ZERO
 
-	# Smooth cursor & Soul Knight Prequel multi-frame hero squad animation!
-	_cursor_pos = _cursor_pos.lerp(_target_pos, 1.0 - exp(-18.0 * dt))
+	# Interactive swaying grass physics (spring-damper bends when squad or enemies step through!)
+	for g in _grass_tufts:
+		var gp: Vector2 = g["pos"]
+		if gp.distance_squared_to(_player_pos) < 42.0 * 42.0 and _player_vel.length() > 25.0:
+			g["bend_vel"] = clampf(float(g["bend_vel"]) + (_player_vel.x * 0.045) * dt * 12.0, -7.5, 7.5)
+		var bend := float(g["bend"])
+		var bvel := float(g["bend_vel"])
+		bvel += (-bend * 42.0 - bvel * 6.5) * dt
+		bend = clampf(bend + bvel * dt, -0.58, 0.58)
+		g["bend"] = bend
+		g["bend_vel"] = bvel
+
+	# Update 6-frame Hero Squad around leader position!
 	var cnt := _squad.size()
 	for i in range(cnt):
 		var m := _squad[i]
-		var target_m := _cursor_pos
+		var target_m := _player_pos
 		if cnt > 1:
 			var orbit_r := 38.0 if cnt <= 3 else 48.0
 			var ang := _elapsed * 1.45 + (float(i) * TAU / float(cnt))
-			target_m = _cursor_pos + Vector2(cos(ang) * orbit_r, sin(ang) * orbit_r * 0.78)
+			target_m = _player_pos + Vector2(cos(ang) * orbit_r, sin(ang) * orbit_r * 0.78)
 
 		var prev_p: Vector2 = m["pos"]
 		m["prev_pos"] = prev_p
-		m["pos"] = target_m
-		var vel := (target_m - prev_p) / maxf(0.001, dt)
+		m["pos"] = prev_p.lerp(target_m, 1.0 - exp(-18.0 * dt))
+		var vel := (Vector2(m["pos"]) - prev_p) / maxf(0.001, dt)
 		var spd := vel.length()
 
-		if absf(vel.x) > 12.0:
+		if absf(_player_vel.x) > 16.0:
+			m["target_facing"] = -1.0 if _player_vel.x < 0.0 else 1.0
+		elif absf(vel.x) > 18.0:
 			m["target_facing"] = -1.0 if vel.x < 0.0 else 1.0
 		m["facing"] = lerpf(float(m["facing"]), float(m["target_facing"]), minf(1.0, dt * 20.0))
 		var f_mag := maxf(0.28, absf(float(m["facing"])))
@@ -479,19 +735,17 @@ func _process(dt: float) -> void:
 		m["bounce"] = maxf(0.0, float(m["bounce"]) - dt * 5.2)
 		m["attack_t"] = maxf(0.0, float(m["attack_t"]) - dt)
 
-		# 6-frame seamless animation state machine (Attack > Run > Idle + Blink)
 		var row := 0
 		if float(m["attack_t"]) > 0.0:
 			row = 5
-		elif spd > 24.0:
+		elif spd > 28.0:
 			m["anim_t"] = float(m["anim_t"]) + dt * clampf(9.0 + spd * 0.015, 9.0, 15.0)
 			row = RUN_CYCLE[int(floor(float(m["anim_t"]))) % RUN_CYCLE.size()]
-			# Footstep cozy dust puff!
 			m["dust_cd"] = float(m["dust_cd"]) - dt
 			if float(m["dust_cd"]) <= 0.0:
-				m["dust_cd"] = 0.145
+				m["dust_cd"] = 0.135
 				_dust_puffs.append({
-					"pos": target_m + Vector2(-vel.normalized().x * 10.0, 22.0),
+					"pos": Vector2(m["pos"]) + Vector2(-vel.normalized().x * 10.0, 22.0),
 					"vel": Vector2(randf_range(-16.0, 16.0), randf_range(-24.0, -8.0)),
 					"life": 0.28,
 					"max_life": 0.28,
@@ -515,28 +769,27 @@ func _process(dt: float) -> void:
 			var at := m["atlas"] as AtlasTexture
 			at.region = Rect2(int(m["idx"]) * 128, row * 128, 128, 128)
 
-		# High-speed dash / high-combo pixel afterimage!
 		m["afterimage_cd"] = float(m["afterimage_cd"]) - dt
-		if (spd > 210.0 or _combo >= 8 or float(m["attack_t"]) > 0.05) and float(m["afterimage_cd"]) <= 0.0:
-			m["afterimage_cd"] = 0.085
+		if (_speed_boost_t > 0.0 or spd > 205.0 or _combo >= 10) and float(m["afterimage_cd"]) <= 0.0:
+			m["afterimage_cd"] = 0.08
 			_afterimages.append({
 				"idx": int(m["idx"]),
 				"row": row,
-				"pos": target_m,
+				"pos": Vector2(m["pos"]),
 				"flip_x": f_sign < 0.0,
-				"color": Color(m["accent"]),
+				"color": Color("#7cf5d6") if _speed_boost_t > 0.0 else Color(m["accent"]),
 				"life": 0.20,
 				"max_life": 0.20,
 			})
 
 		var sp := m["sprite"] as Sprite2D
 		var lean := clampf(vel.x * 0.00045, -0.11, 0.11)
-		sp.position = target_m + Vector2(0.0, -float(m["bounce"]) * 5.0)
+		sp.position = Vector2(m["pos"]) + Vector2(0.0, -float(m["bounce"]) * 5.0)
 		var sc := 0.50 * (1.0 + float(m["bounce"]) * 0.16)
 		sp.scale = Vector2(sc * f_mag * f_sign, sc * (1.0 + float(m["bounce"]) * 0.06))
 		sp.rotation = lean
 
-		# 60fps Soul Knight Prequel Independent Weapon Swing Animation!
+		# 60fps Soul Knight Prequel Independent Weapon Swing!
 		var wsp := m["weapon"] as Sprite2D
 		var sp_prog := float(m["swing_p"])
 		if sp_prog < 1.0:
@@ -551,7 +804,6 @@ func _process(dt: float) -> void:
 			var w_sc := 0.56
 
 			if hid == "bunny_knight" or hid == "cat_rogue":
-				# Wide 170-deg crisp sword/dagger slash!
 				if sp_prog < 0.20:
 					var k := sp_prog / 0.20
 					w_rot = base_a - sdir * lerpf(0.5, 1.35, k)
@@ -568,7 +820,6 @@ func _process(dt: float) -> void:
 					w_dist = lerpf(32.0, 24.0, k)
 					w_alpha = (1.0 - k) * 0.9
 			else:
-				# Bow pullback / Staff cast thrust / Flask toss!
 				if sp_prog < 0.24:
 					var k := sp_prog / 0.24
 					w_dist = lerpf(26.0, 18.0, k)
@@ -584,25 +835,27 @@ func _process(dt: float) -> void:
 					w_alpha = (1.0 - k) * 0.9
 
 			wsp.visible = w_alpha > 0.02
-			wsp.position = target_m + Vector2.from_angle(w_rot) * w_dist
+			wsp.position = Vector2(m["pos"]) + Vector2.from_angle(w_rot) * w_dist
 			wsp.rotation = w_rot
 			wsp.scale = Vector2(w_sc, w_sc * (1.0 if cos(w_rot) >= 0.0 else -1.0))
 			wsp.modulate = Color(1.0, 1.0, 1.0, w_alpha)
 		else:
 			wsp.visible = false
 
-	# Opening Starfall Talent!
+	# Opening Starfall Talent around player!
 	var sf_count := int(_stats["starfall_count"])
 	if not _starfall_triggered and sf_count > 0 and _elapsed >= 0.4:
 		_starfall_triggered = true
 		_show_banner("☀ 开局烈阳星陨降临!", 1.6)
 		for i in range(sf_count):
+			var off := Vector2.from_angle(randf() * TAU) * randf_range(70.0, 210.0)
+			var tp := Vector2(clampf(_player_pos.x + off.x, 90.0, WORLD_W - 90.0), clampf(_player_pos.y + off.y, 90.0, WORLD_H - 90.0))
 			_fx.append({
 				"kind": "meteor",
-				"sx": randf_range(90.0, VIEW_W - 90.0),
-				"sy": ARENA_RECT.position.y - 60.0,
-				"tx": randf_range(70.0, VIEW_W - 70.0),
-				"ty": randf_range(ARENA_RECT.position.y + 80.0, ARENA_RECT.end.y - 80.0),
+				"sx": tp.x + 80.0,
+				"sy": tp.y - 260.0,
+				"tx": tp.x,
+				"ty": tp.y,
 				"life": 0.42 + i * 0.08,
 				"max_life": 0.42 + i * 0.08,
 				"impacted": false,
@@ -610,33 +863,45 @@ func _process(dt: float) -> void:
 				"radius": 88.0,
 			})
 
-	# Final 1.25s full-screen magnet vacuum
-	if not _vacuum_triggered and remaining <= 1.25:
+	# Giant Sprout Slime King Boss Spawn (at ~13.5s on a 20s run)!
+	if not _boss_spawned and _elapsed >= maxf(10.0, _duration - 6.8):
+		_boss_spawned = true
+		_spawn_boss()
+
+	# Update Boss HUD bar
+	if is_instance_valid(_boss_ref) and _boss_ref.hp > 0:
+		_boss_bar_panel.visible = true
+		_boss_bar.value = clampf(float(_boss_ref.hp) / float(maxi(1, _boss_ref.max_hp)) * 100.0, 0.0, 100.0)
+	else:
+		_boss_bar_panel.visible = false
+
+	# Final 1.35s full-screen magnet vacuum
+	if not _vacuum_triggered and remaining <= 1.35:
 		_vacuum_triggered = true
-		_show_banner("❖ 全屏微风磁吸收割! ❖", 1.2)
+		_show_banner("❖ 全图微风磁吸收割! ❖", 1.3)
 		for o in _orbs:
 			if is_instance_valid(o):
 				o.magnetized = true
 
-	# Spawning
+	# Dynamic wave spawning around the player's exploration view!
 	if not _vacuum_triggered:
 		_spawn_timer -= dt
-		if _spawn_timer <= 0.0 and _enemies.size() < 44:
-			var batch := 2 if _elapsed > 9.0 else 1
+		if _spawn_timer <= 0.0 and _enemies.size() < 46:
+			var batch := 2 if _elapsed > 8.5 else 1
 			for _b in range(batch):
-				_spawn_enemy(_pick_wave_enemy())
-			var intensity := 1.0 + (_elapsed / maxf(15.0, _duration)) * 1.9
-			_spawn_timer = maxf(0.24, 0.70 / intensity)
+				_spawn_enemy_around_player(_pick_wave_enemy())
+			var intensity := 1.0 + (_elapsed / maxf(15.0, _duration)) * 1.85
+			_spawn_timer = maxf(0.24, 0.66 / intensity)
 
 		_mimic_timer -= dt
 		if _mimic_timer <= 0.0:
 			if randf() < float(_stats["mimic_chance"]):
-				_spawn_enemy("mimic")
+				_spawn_enemy_around_player("mimic")
 				AudioManager.play_mimic()
-				_show_banner("★ 眨眼宝箱怪出没! 快敲开它!", 2.0)
-			_mimic_timer = maxf(4.5, 7.6 - float(_stats["mimic_chance"]) * 4.0)
+				_show_banner("★ 眨眼宝箱怪现身! 看小地图金星去敲开它!", 2.2)
+			_mimic_timer = maxf(4.6, 7.6 - float(_stats["mimic_chance"]) * 4.0)
 
-	# All 6 unlocked heroes auto-cast!
+	# All unlocked heroes auto-cast!
 	var frenzy := minf(0.60, float(_combo / 10) * float(_stats["frenzy_per_10"]))
 	var total_haste := float(_stats["attack_speed_mult"]) + frenzy
 	for m in _squad:
@@ -665,7 +930,6 @@ func _process(dt: float) -> void:
 	_step_orbs(dt)
 	_step_particles_and_texts(dt)
 
-	# HUD refresh
 	_lbl_gold.text = "金币 +%d" % _gold_earned
 	_lbl_crystal.text = "魔晶 +%d" % _crystals_earned
 	_lbl_timer.text = "%.1fs" % remaining
@@ -677,29 +941,66 @@ func _process(dt: float) -> void:
 		_finish_run()
 
 	queue_redraw()
+	_hud_overlay.queue_redraw()
 
 func _pick_wave_enemy() -> String:
 	var pool: Array[String] = ["slime", "slime", "slime"]
 	if _elapsed >= 2.0: pool.append_array(["mushroom", "mushroom"])
-	if _elapsed >= 5.0: pool.append_array(["bat", "bat"])
-	if _elapsed >= 8.5: pool.append("golem")
-	if _elapsed >= 12.5: pool.append("acorn")
+	if _elapsed >= 4.5: pool.append_array(["bat", "bat"])
+	if _elapsed >= 8.0: pool.append("golem")
+	if _elapsed >= 11.5: pool.append("acorn")
 	return pool[randi() % pool.size()]
 
-func _spawn_enemy(type_id: String) -> void:
+func _spawn_enemy_around_player(type_id: String) -> BattleEnemy:
 	var e := BattleEnemy.new()
 	var time_scale := 1.0 + (_elapsed / 24.0) * 0.65
-	e.setup(_next_uid, type_id, _enemies_anim_tex, _hit_shader, time_scale)
+	e.setup(_next_uid, type_id, _enemies_anim_tex, _hit_shader, time_scale, _env_tex)
 	_next_uid += 1
-	var edge := randi() % 4
-	match edge:
-		0: e.position = Vector2(randf_range(36.0, VIEW_W - 36.0), ARENA_RECT.position.y - 12.0)
-		1: e.position = Vector2(randf_range(36.0, VIEW_W - 36.0), ARENA_RECT.end.y + 12.0)
-		2: e.position = Vector2(ARENA_RECT.position.x - 12.0, randf_range(150.0, 860.0))
-		_: e.position = Vector2(ARENA_RECT.end.x + 12.0, randf_range(150.0, 860.0))
+	var ang := randf() * TAU
+	var dist := randf_range(290.0, 410.0)
+	var sp := _player_pos + Vector2.from_angle(ang) * dist
+	sp.x = clampf(sp.x, WORLD_RECT.position.x + 50.0, WORLD_RECT.end.x - 50.0)
+	sp.y = clampf(sp.y, WORLD_RECT.position.y + 50.0, WORLD_RECT.end.y - 50.0)
+	e.position = sp
 	e.died.connect(_on_enemy_died)
 	add_child(e)
 	_enemies.append(e)
+	return e
+
+func _spawn_boss() -> void:
+	var b := BattleEnemy.new()
+	# Scale boss HP fairly to squad power so player can defeat it in an exciting 5-6s showdown!
+	var squad_pwr := float(_squad.size()) * float(_stats["damage_mult"])
+	var boss_scale := clampf(0.45 + squad_pwr * 0.25, 0.55, 2.2)
+	b.setup(_next_uid, "slime_king", _enemies_anim_tex, _hit_shader, boss_scale, _env_tex)
+	_next_uid += 1
+	var dir := _move_dir if _move_dir.length() > 0.1 else Vector2.UP
+	var bp := _player_pos + dir * 255.0
+	bp.x = clampf(bp.x, WORLD_RECT.position.x + 90.0, WORLD_RECT.end.x - 90.0)
+	bp.y = clampf(bp.y, WORLD_RECT.position.y + 90.0, WORLD_RECT.end.y - 90.0)
+	b.position = bp
+	b.died.connect(_on_enemy_died)
+	b.boss_slammed.connect(_on_boss_slammed)
+	add_child(b)
+	_enemies.append(b)
+	_boss_ref = b
+	_shake_trauma = 0.55
+	AudioManager.play_boss_spawn()
+	_spawn_vfx_anim(5, bp, 0.0, 2.0, 0.42, 0, 5, Color("#7ef59b"))
+	_show_banner("★ 巨型草芽史莱姆王降临! 击破爆金币喷泉! ★", 2.5)
+
+func _on_boss_slammed(pos: Vector2, slam_radius: float) -> void:
+	AudioManager.play_boss_slam()
+	_shake_trauma = minf(1.0, _shake_trauma + 0.52)
+	_spawn_vfx_anim(1, pos, 0.0, slam_radius / 42.0, 0.36, 0, 5, Color("#7ef59b"))
+	for _k in range(18):
+		_particles.append({
+			"pos": pos,
+			"vel": Vector2.from_angle(randf() * TAU) * randf_range(95.0, 240.0) + Vector2(0.0, -70.0),
+			"color": Color("#7ef59b") if _k % 2 == 0 else Color("#ffca4b"),
+			"size": 8.0,
+			"life": randf_range(0.32, 0.56),
+		})
 
 func _find_nearest_enemy(origin: Vector2, max_range: float, exclude_ids: Dictionary = {}) -> BattleEnemy:
 	var best: BattleEnemy = null
@@ -716,15 +1017,14 @@ func _find_nearest_enemy(origin: Vector2, max_range: float, exclude_ids: Diction
 func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 	var def: Dictionary = GameState.HERO_DEFS[hid]
 	var dmg := float(def["dmg"]) * GameState.get_hero_star_dmg_mult(stars) * float(_stats["damage_mult"])
-	var target := _find_nearest_enemy(pos, float(def["range"]) + 90.0)
+	var target := _find_nearest_enemy(pos, float(def["range"]) + 105.0)
 	if target == null:
 		return { "cast": false, "angle": 0.0 }
 	var base_ang := pos.direction_to(target.position).angle()
 
 	match hid:
 		"bunny_knight":
-			var sr := 108.0 + stars * 10.0
-			# Crisp pixel crescent slash VFX (Row 0)!
+			var sr := 112.0 + stars * 10.0
 			_spawn_vfx_anim(0, pos + Vector2.from_angle(base_ang) * 34.0, base_ang, sr / 44.0, 0.24)
 			if stars >= 4:
 				_spawn_vfx_anim(0, pos + Vector2.from_angle(base_ang + PI) * 30.0, base_ang + PI, sr / 48.0, 0.24, 0, 5, Color("#d6f5ff"))
@@ -733,15 +1033,14 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 				if not is_instance_valid(e) or e.hp <= 0: continue
 				var dist := pos.distance_to(e.position)
 				if dist <= sr + e.radius:
-					if absf(angle_difference(base_ang, pos.direction_to(e.position).angle())) <= 1.35 or stars >= 4 or dist < 48.0:
+					if absf(angle_difference(base_ang, pos.direction_to(e.position).angle())) <= 1.35 or stars >= 4 or dist < 52.0:
 						_damage_enemy(e, dmg, pos, 0.0)
 			if stars >= 2:
-				_projectiles.append({ "kind": "wave", "pos": pos, "vel": Vector2.from_angle(base_ang) * 430.0, "dmg": dmg * 0.75, "crit": 0.0, "radius": 30.0, "life": 0.65, "color": Color("#5cc8ff"), "hits": {}, "pierce": 3 + stars, "trail": [] })
+				_projectiles.append({ "kind": "wave", "pos": pos, "vel": Vector2.from_angle(base_ang) * 440.0, "dmg": dmg * 0.75, "crit": 0.0, "radius": 30.0, "life": 0.68, "color": Color("#5cc8ff"), "hits": {}, "pierce": 3 + stars, "trail": [] })
 			return { "cast": true, "angle": base_ang }
 
 		"fox_ranger":
-			var nr := 128.0 + stars * 16.0
-			# Crisp pixel frostbloom nova VFX (Row 1)!
+			var nr := 130.0 + stars * 16.0
 			_spawn_vfx_anim(1, pos, randf() * TAU, nr / 42.0, 0.34)
 			AudioManager.play_frost()
 			for e in _enemies.duplicate():
@@ -753,7 +1052,7 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 				var bolts := 6 if stars >= 4 else 3
 				for i in range(bolts):
 					var a := base_ang + (float(i) - float(bolts - 1) * 0.5) * 0.38
-					_projectiles.append({ "kind": "icebolt", "pos": pos, "vel": Vector2.from_angle(a) * 480.0, "dmg": dmg * 0.65, "crit": 0.08, "radius": 16.0, "life": 0.7, "color": Color("#7dd3fc"), "hits": {}, "pierce": 2, "trail": [] })
+					_projectiles.append({ "kind": "icebolt", "pos": pos, "vel": Vector2.from_angle(a) * 480.0, "dmg": dmg * 0.65, "crit": 0.08, "radius": 16.0, "life": 0.72, "color": Color("#7dd3fc"), "hits": {}, "pierce": 2, "trail": [] })
 			return { "cast": true, "angle": base_ang }
 
 		"owl_mage":
@@ -764,11 +1063,10 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 				var pts: Array[Vector2] = [pos]
 				var cur := pos
 				for j in range(3 + stars * 2):
-					var nxt := _find_nearest_enemy(cur, 250.0, hits)
+					var nxt := _find_nearest_enemy(cur, 260.0, hits)
 					if nxt == null: break
 					hits[nxt.enemy_id] = true
 					pts.append(nxt.position)
-					# Pixel lightning burst VFX (Row 2) on every chained target!
 					_spawn_vfx_anim(2, nxt.position, randf() * TAU, 0.92, 0.24)
 					cur = nxt.position
 					_damage_enemy(nxt, dmg * pow(0.92, float(j)), pos, 0.05)
@@ -781,20 +1079,20 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 			AudioManager.play_dagger()
 			for i in range(cnt):
 				var a := base_ang + (float(i) - float(cnt - 1) * 0.5) * 0.22
-				_projectiles.append({ "kind": "dagger", "pos": pos, "vel": Vector2.from_angle(a) * 580.0, "dmg": dmg, "crit": 0.24, "radius": 18.0, "life": 0.65, "color": Color("#b48cff"), "hits": {}, "pierce": 2, "trail": [] })
+				_projectiles.append({ "kind": "dagger", "pos": pos, "vel": Vector2.from_angle(a) * 580.0, "dmg": dmg, "crit": 0.24, "radius": 18.0, "life": 0.68, "color": Color("#b48cff"), "hits": {}, "pierce": 2, "trail": [] })
 			return { "cast": true, "angle": base_ang }
 
 		"red_panda":
 			var cnt := 3 if stars >= 4 else (2 if stars >= 2 else 1)
 			for i in range(cnt):
-				var pick: BattleEnemy = _enemies[randi() % _enemies.size()] if not _enemies.is_empty() else target
+				var pick: BattleEnemy = target
 				var jitter := Vector2.ZERO if i == 0 else Vector2(randf_range(-80.0, 80.0), randf_range(-80.0, 80.0))
 				_fx.append({
 					"kind": "meteor",
 					"sx": pos.x,
 					"sy": pos.y - 16.0,
-					"tx": clampf(pick.position.x + jitter.x, 48.0, VIEW_W - 48.0),
-					"ty": clampf(pick.position.y + jitter.y, ARENA_RECT.position.y + 48.0, ARENA_RECT.end.y - 48.0),
+					"tx": clampf(pick.position.x + jitter.x, 70.0, WORLD_W - 70.0),
+					"ty": clampf(pick.position.y + jitter.y, 70.0, WORLD_H - 70.0),
 					"life": 0.34 + i * 0.1,
 					"max_life": 0.34 + i * 0.1,
 					"impacted": false,
@@ -806,18 +1104,20 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 		"lamb_oracle":
 			var beams := 3 if stars >= 4 else (2 if stars >= 2 else 1)
 			AudioManager.play_starbeam()
-			var sorted := _enemies.duplicate()
-			sorted.sort_custom(func(a: BattleEnemy, b: BattleEnemy) -> bool: return a.hp > b.hp)
+			var near_list: Array[BattleEnemy] = []
+			for e in _enemies:
+				if is_instance_valid(e) and e.hp > 0 and e.position.distance_to(pos) <= 380.0:
+					near_list.append(e)
+			near_list.sort_custom(func(a: BattleEnemy, b: BattleEnemy) -> bool: return a.hp > b.hp)
 			for i in range(beams):
-				if sorted.is_empty(): break
-				var t: BattleEnemy = sorted[i % sorted.size()]
+				if near_list.is_empty(): break
+				var t: BattleEnemy = near_list[i % near_list.size()]
 				if not is_instance_valid(t): continue
 				_fx.append({ "kind": "beam", "pos": t.position, "life": 0.38, "max_life": 0.38, "color": Color("#ffca4b") })
-				# Pixel golden dawn starburst VFX (Row 5) at beam base!
 				_spawn_vfx_anim(5, t.position, randf() * TAU, 1.55, 0.36)
 				for e in _enemies.duplicate():
 					if not is_instance_valid(e) or e.hp <= 0: continue
-					if e.position.distance_to(t.position) <= 68.0 + e.radius:
+					if e.position.distance_to(t.position) <= 70.0 + e.radius:
 						_damage_enemy(e, dmg, t.position, 0.15)
 			_shake_trauma = minf(1.0, _shake_trauma + 0.24)
 			return { "cast": true, "angle": base_ang }
@@ -835,7 +1135,6 @@ func _damage_enemy(e: BattleEnemy, raw_dmg: float, from_pos: Vector2, extra_crit
 	e.take_damage(dmg, from_pos)
 	AudioManager.play_hit(is_crit)
 
-	# Pixel Hit Starburst VFX (Row 6: frames 0-2 normal, frames 3-4 big crit burst!)
 	if is_crit:
 		_spawn_vfx_anim(6, e_pos + Vector2(randf_range(-8, 8), randf_range(-10, 6)), randf() * TAU, 1.05, 0.20, 3, 2)
 		_shake_trauma = minf(1.0, _shake_trauma + 0.20)
@@ -864,11 +1163,10 @@ func _damage_enemy(e: BattleEnemy, raw_dmg: float, from_pos: Vector2, extra_crit
 			"life": randf_range(0.24, 0.40),
 		})
 
-	# Crit Splash AoE Talent!
 	var splash_ratio := float(_stats["crit_splash"])
 	if is_crit and allow_splash and splash_ratio > 0.0:
 		var sr := 72.0
-		_spawn_vfx_anim(4, e_pos, randf() * TAU, 1.35, 0.28)
+		_spawn_vfx_anim(4, e_pos, randf() * TAU, 1.25, 0.28)
 		for other in _enemies.duplicate():
 			if not is_instance_valid(other) or other.hp <= 0 or other.enemy_id == e_uid: continue
 			if other.position.distance_to(e_pos) <= sr + other.radius:
@@ -880,41 +1178,51 @@ func _on_enemy_died(e: BattleEnemy) -> void:
 	_combo_timer = 2.4
 	_max_combo = maxi(_max_combo, _combo)
 	AudioManager.play_kill()
-	if e.is_elite:
+	if e.is_boss:
+		_boss_slain = true
+		_shake_trauma = 0.85
+		_hitstop_timer = 0.055
+		AudioManager.play_finish()
+	elif e.is_elite:
 		_shake_trauma = minf(1.0, _shake_trauma + (0.55 if e.is_mimic else 0.28))
 
-	# Cozy pixel pop smoke cloud (Row 7 frames 0-3) + bouncy pixel chunks!
-	_spawn_vfx_anim(7, e.position, randf() * TAU, 1.25 if e.is_elite else 0.92, 0.26, 0, 4)
-	for _k in range(24 if e.is_mimic else 11):
+	_spawn_vfx_anim(7, e.position, randf() * TAU, 2.0 if e.is_boss else (1.25 if e.is_elite else 0.92), 0.30, 0, 4)
+	for _k in range(36 if e.is_boss else (24 if e.is_mimic else 11)):
 		_particles.append({
 			"pos": e.position,
-			"vel": Vector2.from_angle(randf() * TAU) * randf_range(75.0, 210.0) + Vector2(0.0, -65.0),
+			"vel": Vector2.from_angle(randf() * TAU) * randf_range(75.0, 240.0) + Vector2(0.0, -75.0),
 			"color": Color("#fff7cc") if _k % 3 == 0 else e.accent_color,
-			"size": 8.0 if e.is_mimic else 6.0,
-			"life": randf_range(0.32, 0.60),
+			"size": 9.0 if e.is_boss else (8.0 if e.is_mimic else 6.0),
+			"life": randf_range(0.36, 0.65),
 		})
 
 	var mimic_mult := float(_stats["mimic_reward_mult"]) if e.is_mimic else 1.0
 	var total_gold := maxi(1, int(round((float(e.gold_drop) + float(_stats["extra_flat_gold"])) * float(_stats["gold_mult"]) * mimic_mult)))
-	var pieces := 14 if e.is_mimic else (5 if e.is_elite else mini(3, maxi(1, total_gold / 3)))
+	var pieces := 28 if e.is_boss else (14 if e.is_mimic else (5 if e.is_elite else mini(3, maxi(1, total_gold / 3))))
 	var per_coin := maxi(1, total_gold / pieces)
 	for i in range(pieces):
 		var orb := LootOrb.new()
 		orb.position = e.position
 		var val := maxi(1, total_gold - per_coin * (pieces - 1)) if i == pieces - 1 else per_coin
-		orb.setup("coin", val, Vector2.from_angle(randf() * TAU) * randf_range(75.0, 165.0), _vacuum_triggered)
+		orb.setup("coin", val, Vector2.from_angle(randf() * TAU) * randf_range(85.0, 210.0 if e.is_boss else 165.0), _vacuum_triggered)
 		add_child(orb)
 		_orbs.append(orb)
 
 	if randf() < minf(1.0, e.crystal_chance * float(_stats["crystal_mult"])):
 		var total_c := maxi(1, int(round(float(e.crystal_amount) * float(_stats["crystal_mult"]) * mimic_mult)))
-		var c_orb := LootOrb.new()
-		c_orb.position = e.position
-		c_orb.setup("crystal", total_c, Vector2.from_angle(randf() * TAU) * randf_range(75.0, 150.0), _vacuum_triggered)
-		add_child(c_orb)
-		_orbs.append(c_orb)
+		var c_pieces := 6 if e.is_boss else 1
+		var per_c := maxi(1, total_c / c_pieces)
+		for ci in range(c_pieces):
+			var c_orb := LootOrb.new()
+			c_orb.position = e.position
+			var cval := maxi(1, total_c - per_c * (c_pieces - 1)) if ci == c_pieces - 1 else per_c
+			c_orb.setup("crystal", cval, Vector2.from_angle(randf() * TAU) * randf_range(85.0, 185.0), _vacuum_triggered)
+			add_child(c_orb)
+			_orbs.append(c_orb)
 
-	if e.is_mimic:
+	if e.is_boss:
+		_show_banner("★ 击破巨型史莱姆王! 狂爆 +%d 金币喷泉! ★" % total_gold, 2.5)
+	elif e.is_mimic:
 		_mimics_slain += 1
 		_show_banner("★ 敲开宝箱怪! 爆出 +%d 金币!" % total_gold, 1.8)
 
@@ -925,7 +1233,7 @@ func _step_projectiles(dt: float) -> void:
 		var pos := Vector2(p["pos"]) + Vector2(p["vel"]) * dt
 		var vel := Vector2(p["vel"])
 		if p["kind"] == "dagger":
-			var near := _find_nearest_enemy(pos, 180.0, p["hits"])
+			var near := _find_nearest_enemy(pos, 190.0, p["hits"])
 			if near != null:
 				var desired := pos.direction_to(near.position) * vel.length()
 				vel = vel.lerp(desired, minf(1.0, dt * 8.0))
@@ -942,14 +1250,13 @@ func _step_projectiles(dt: float) -> void:
 				p["hits"][e.enemy_id] = true
 				if p["kind"] == "icebolt": e.apply_slow(1.6)
 				if p["kind"] == "dagger":
-					# Violet pixel cross-slash VFX (Row 3) on every dagger hit!
 					_spawn_vfx_anim(3, e.position, randf() * TAU, 0.88, 0.20)
 				_damage_enemy(e, float(p["dmg"]), pos, float(p["crit"]))
 				p["pierce"] = int(p["pierce"]) - 1
 				if int(p["pierce"]) <= 0:
 					p["life"] = 0.0
 					break
-		if float(p["life"]) <= 0.0 or not ARENA_RECT.grow(60.0).has_point(pos):
+		if float(p["life"]) <= 0.0 or not WORLD_RECT.grow(80.0).has_point(pos):
 			_projectiles.remove_at(i)
 
 func _step_fx(dt: float) -> void:
@@ -961,7 +1268,6 @@ func _step_fx(dt: float) -> void:
 			AudioManager.play_meteor()
 			_shake_trauma = minf(1.0, _shake_trauma + 0.36)
 			var mp := Vector2(float(f["tx"]), float(f["ty"]))
-			# Pixel Sunfire Alchemy Mushroom Cloud Explosion (Row 4)!
 			_spawn_vfx_anim(4, mp, 0.0, float(f["radius"]) / 52.0, 0.36)
 			for e in _enemies.duplicate():
 				if not is_instance_valid(e) or e.hp <= 0: continue
@@ -1005,7 +1311,7 @@ func _step_enemies(dt: float) -> void:
 		if not is_instance_valid(e) or e.hp <= 0:
 			_enemies.remove_at(i)
 			continue
-		e.step_enemy(dt, _cursor_pos, ARENA_RECT)
+		e.step_enemy(dt, _player_pos, WORLD_RECT, _obstacles)
 
 func _step_orbs(dt: float) -> void:
 	var mag_r := float(_stats["magnet_radius"])
@@ -1015,7 +1321,7 @@ func _step_orbs(dt: float) -> void:
 		if not is_instance_valid(o):
 			_orbs.remove_at(i)
 			continue
-		if o.step_orb(dt, _cursor_pos, mag_r, pull_sp, _vacuum_triggered, ARENA_RECT):
+		if o.step_orb(dt, _player_pos, mag_r, pull_sp, _vacuum_triggered, WORLD_RECT):
 			if o.kind == "coin":
 				_gold_earned += o.value
 				AudioManager.play_coin()
@@ -1042,6 +1348,8 @@ func _step_particles_and_texts(dt: float) -> void:
 
 func _finish_run() -> void:
 	_running = false
+	_release_joystick()
+	_boss_bar_panel.visible = false
 	for o in _orbs:
 		if is_instance_valid(o):
 			if o.kind == "coin": _gold_earned += o.value
@@ -1051,9 +1359,11 @@ func _finish_run() -> void:
 	AudioManager.play_finish()
 
 	var is_best := GameState.record_run_result(_gold_earned, _crystals_earned, _kills)
-	var best_str := "★ 刷新历史最高金币纪录! ★\n\n" if is_best else ""
-	_summary_body.text = "%s获得金币：+%d\n获得魔晶：+%d\n击破小怪：%d 只  |  宝箱怪：%d 只\n最高连击：%d 连击\n\n当前总库存：%d 金币  /  %d 魔晶" % [
+	var best_str := "★ 刷新历史最高金币纪录! ★\n" if is_best else ""
+	var boss_str := "★ 成功击破巨型草芽史莱姆王! ★\n\n" if _boss_slain else "\n"
+	_summary_body.text = "%s%s获得金币：+%d\n获得魔晶：+%d\n击破小怪：%d 只  |  宝箱怪：%d 只\n最高连击：%d 连击\n\n当前总库存：%d 金币  /  %d 魔晶" % [
 		best_str,
+		boss_str,
 		_gold_earned,
 		_crystals_earned,
 		_kills,
@@ -1064,42 +1374,99 @@ func _finish_run() -> void:
 	]
 	_summary_backdrop.visible = true
 
+# ==============================================================================
+# WORLD-SPACE RENDERING (1440 x 1440 SEPHIRIA WOODLAND MAP + PIXEL VFX)
+# ==============================================================================
 func _draw() -> void:
-	# 1. Sunlit HD Sephiria Meadow Floor
-	draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color("#63ad56"))
-	var tile := 44.0
-	for ty in range(int(ARENA_RECT.position.y), int(ARENA_RECT.end.y), int(tile)):
-		for tx in range(int(ARENA_RECT.position.x), int(ARENA_RECT.end.x), int(tile)):
-			var h := ((tx / 44) * 19 + (ty / 44) * 31) & 7
+	# 1. Outer deep forest border & sunlit meadow ground tiles
+	draw_rect(Rect2(-120, -120, WORLD_W + 240, WORLD_H + 240), Color("#468742"))
+	draw_rect(Rect2(0, 0, WORLD_W, WORLD_H), Color("#63ad56"))
+
+	# Cull ground tiles to camera viewport for blazing 60fps performance!
+	var cam_tl := _camera.position - Vector2(VIEW_W * 0.5 + 96.0, VIEW_H * 0.5 + 96.0)
+	var cam_br := _camera.position + Vector2(VIEW_W * 0.5 + 96.0, VIEW_H * 0.5 + 96.0)
+	var tile := 48
+	var tx0 := maxi(int(WORLD_RECT.position.x), int(floor(cam_tl.x / tile)) * tile)
+	var ty0 := maxi(int(WORLD_RECT.position.y), int(floor(cam_tl.y / tile)) * tile)
+	var tx1 := mini(int(WORLD_RECT.end.x), int(ceil(cam_br.x / tile)) * tile)
+	var ty1 := mini(int(WORLD_RECT.end.y), int(ceil(cam_br.y / tile)) * tile)
+	for ty in range(ty0, ty1, tile):
+		for tx in range(tx0, tx1, tile):
+			var h := ((tx / tile) * 19 + (ty / tile) * 31) & 7
 			var col := Color("#7cc96b") if h < 3 else (Color("#70be60") if h < 6 else Color("#87d472"))
 			draw_rect(Rect2(tx, ty, tile, tile), col)
 
-	draw_circle(ARENA_RECT.get_center(), 84.0, Color(0.96, 0.90, 0.72, 0.36))
-	for d in _daisies:
-		var dp: Vector2 = d["pos"]
-		var sw := sin(_elapsed * 2.5 + float(d["phase"])) * 1.8
-		draw_rect(Rect2(dp.x - 4.0 + sw, dp.y - 1.5, 8.0, 3.0), d["color"])
-		draw_rect(Rect2(dp.x - 1.5 + sw, dp.y - 4.0, 3.0, 8.0), d["color"])
-		draw_rect(Rect2(dp.x - 1.5 + sw, dp.y - 1.5, 3.0, 3.0), Color("#ffca4b"))
+	# 2. Handcrafted Warm Dirt Crossroads & Central Bunnyville Cobblestone Plaza!
+	var c := Vector2(WORLD_W * 0.5, WORLD_H * 0.5)
+	draw_rect(Rect2(WORLD_RECT.position.x + 12.0, c.y - 34.0, WORLD_RECT.size.x - 24.0, 68.0), Color("#dfc496"))
+	draw_rect(Rect2(WORLD_RECT.position.x + 12.0, c.y - 24.0, WORLD_RECT.size.x - 24.0, 48.0), Color("#ebd4aa"))
+	draw_rect(Rect2(c.x - 34.0, WORLD_RECT.position.y + 12.0, 68.0, WORLD_RECT.size.y - 24.0), Color("#dfc496"))
+	draw_rect(Rect2(c.x - 24.0, WORLD_RECT.position.y + 12.0, 48.0, WORLD_RECT.size.y - 24.0), Color("#ebd4aa"))
 
-	# Cozy corner bushes
-	for bpos in [
-		Vector2(24, ARENA_RECT.position.y + 20),
-		Vector2(VIEW_W - 24, ARENA_RECT.position.y + 20),
-		Vector2(24, ARENA_RECT.end.y - 20),
-		Vector2(VIEW_W - 24, ARENA_RECT.end.y - 20),
-	]:
-		draw_circle(bpos, 42.0, Color("#3d261c"))
-		draw_circle(bpos, 39.0, Color("#3f8a42"))
-		draw_circle(bpos + Vector2(-5, -5), 28.0, Color("#5eb857"))
+	# Central Sunlit Stone Plaza
+	draw_circle(c, 112.0, Color("#c7a675"))
+	draw_circle(c, 104.0, Color("#f2e3c2"))
+	draw_arc(c, 90.0, 0.0, TAU, 36, Color("#d4b98c"), 3.0)
+	draw_circle(c, 34.0, Color("#e8d3a8"))
+	draw_arc(c, 34.0, 0.0, TAU, 24, Color("#c7a675"), 2.0)
 
-	draw_rect(ARENA_RECT, Color("#7c4b2d"), false, 5.0)
+	# 3. Cozy Wooden Perimeter Fence along all 4 map borders!
+	draw_rect(WORLD_RECT, Color("#8a5733"), false, 10.0)
+	draw_rect(WORLD_RECT.grow(-3.0), Color("#c28955"), false, 4.0)
+	var fence_src := Rect2(2.0 * 64.0, 0.0, 64.0, 64.0)
+	for fx in range(int(WORLD_RECT.position.x), int(WORLD_RECT.end.x) + 1, 96):
+		for fy in [WORLD_RECT.position.y, WORLD_RECT.end.y]:
+			if fx >= cam_tl.x and fx <= cam_br.x and fy >= cam_tl.y and fy <= cam_br.y:
+				draw_texture_rect_region(_env_tex, Rect2(fx - 22.0, fy - 24.0, 44.0, 44.0), fence_src)
+	for fy in range(int(WORLD_RECT.position.y) + 96, int(WORLD_RECT.end.y), 96):
+		for fx in [WORLD_RECT.position.x, WORLD_RECT.end.x]:
+			if fx >= cam_tl.x and fx <= cam_br.x and fy >= cam_tl.y and fy <= cam_br.y:
+				draw_texture_rect_region(_env_tex, Rect2(fx - 22.0, fy - 24.0, 44.0, 44.0), fence_src)
 
-	# Magnet Ring
+	# 4. Breeze Speed Ring Pads (pulsing mint-gold floral runes!)
+	var pad_src := Rect2(6.0 * 64.0, 0.0, 64.0, 64.0)
+	for bp in _breeze_pads:
+		var p: Vector2 = bp["pos"]
+		var ready_p := float(bp["cd"]) <= 0.0
+		var sc := (1.05 + sin(_elapsed * 5.0) * 0.08) if ready_p else 0.88
+		var tint := Color.WHITE if ready_p else Color(1.0, 1.0, 1.0, 0.35)
+		draw_set_transform(p, _elapsed * (1.2 if ready_p else 0.2), Vector2(sc, sc))
+		draw_texture_rect_region(_env_tex, Rect2(-32.0, -32.0, 64.0, 64.0), pad_src, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 5. Interactive Swaying Pixel Grass & Wildflower Tufts!
+	for g in _grass_tufts:
+		var gp: Vector2 = g["pos"]
+		if gp.x < cam_tl.x or gp.x > cam_br.x or gp.y < cam_tl.y or gp.y > cam_br.y:
+			continue
+		var wind := sin(_elapsed * 2.4 + float(g["phase"])) * 0.09
+		var rot := wind + float(g["bend"])
+		var sc := float(g["scale"])
+		var gsrc := Rect2(float(g["env_idx"]) * 64.0, 0.0, 64.0, 64.0)
+		draw_set_transform(gp, rot, Vector2(sc, sc))
+		draw_texture_rect_region(_env_tex, Rect2(-32.0, -54.0, 64.0, 64.0), gsrc)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 6. Solid Woodland Landmarks (Oak Trees, Berry Bushes, Mossy Rocks with soft shadows!)
+	for obs in _obstacles:
+		var op: Vector2 = obs["pos"]
+		if op.x < cam_tl.x - 60.0 or op.x > cam_br.x + 60.0 or op.y < cam_tl.y - 60.0 or op.y > cam_br.y + 60.0:
+			continue
+		var r := float(obs["radius"])
+		draw_set_transform(op + Vector2(0.0, 14.0), 0.0, Vector2(1.0, 0.48))
+		draw_circle(Vector2.ZERO, r * 1.35, Color(0.16, 0.30, 0.14, 0.34))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var sc := float(obs["scale"])
+		var osrc := Rect2(float(obs["env_idx"]) * 64.0, 0.0, 64.0, 64.0)
+		var sz := 64.0 * sc
+		draw_texture_rect_region(_env_tex, Rect2(op.x - sz * 0.5, op.y - sz * 0.68, sz, sz), osrc)
+
+	# 7. Magnet Ring around player squad (glows mint when Breeze Boosted!)
 	var mag_r := float(_stats.get("magnet_radius", 96.0))
-	draw_arc(_cursor_pos, mag_r, 0.0, TAU, 48, Color(1.0, 0.97, 0.80, 0.45), 2.5)
+	var ring_col := Color(0.55, 0.98, 0.85, 0.65) if _speed_boost_t > 0.0 else Color(1.0, 0.97, 0.80, 0.42)
+	draw_arc(_player_pos, mag_r, 0.0, TAU, 48, ring_col, 2.5)
 
-	# Hero Ground Shadows & Footstep Cozy Pixel Dust Puffs
+	# 8. Hero Ground Shadows & Footstep Cozy Pixel Dust Puffs
 	for m in _squad:
 		var mp: Vector2 = m["pos"]
 		var sh_sc := 1.0 - float(m["bounce"]) * 0.18
@@ -1115,7 +1482,7 @@ func _draw() -> void:
 		draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src, Color(1.0, 1.0, 1.0, a * 0.82))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# High-Speed / Combo Pixel Afterimages!
+	# 9. Pixel Afterimages
 	for ai in _afterimages:
 		var a := clampf(float(ai["life"]) / float(ai["max_life"]), 0.0, 1.0) * 0.45
 		var col: Color = ai["color"]
@@ -1125,7 +1492,7 @@ func _draw() -> void:
 		draw_texture_rect_region(_heroes_anim_tex, Rect2(-64.0, -64.0, 128.0, 128.0), src, Color(col.r, col.g, col.b, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Projectiles with crisp pixel sprites & glowing pixel trails!
+	# 10. Projectiles
 	for p in _projectiles:
 		var pos: Vector2 = p["pos"]
 		var ang := Vector2(p["vel"]).angle()
@@ -1137,24 +1504,21 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(tr[ti]) - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(col.r, col.g, col.b, frac * 0.55))
 
 		if p["kind"] == "wave":
-			# Flying pixel crescent sword wave (VFX Row 0 Frame 1)!
 			var src := Rect2(1.0 * VFX_FRAME_SIZE, 0.0, VFX_FRAME_SIZE, VFX_FRAME_SIZE)
 			draw_set_transform(pos, ang, Vector2(0.75, 0.75))
 			draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src)
 		elif p["kind"] == "dagger":
-			# Spinning Starlight Taro Dagger pixel sprite (weapons idx 4)!
 			var src := Rect2(4.0 * 64.0, 0.0, 64.0, 64.0)
 			draw_set_transform(pos, ang, Vector2(0.62, 0.62))
 			draw_texture_rect_region(_weapons_tex, Rect2(-32.0, -32.0, 64.0, 64.0), src)
 		else:
-			# Crisp pixel ice crystal bolt
 			draw_set_transform(pos, ang, Vector2.ONE)
 			draw_rect(Rect2(-10.0, -5.0, 20.0, 10.0), Color("#188ad2"))
 			draw_rect(Rect2(-8.0, -3.0, 18.0, 6.0), Color("#7ce8ff"))
 			draw_rect(Rect2(-2.0, -2.0, 12.0, 4.0), Color("#ffffff"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Special persistent beam / lightning / tossing flask FX
+	# 11. Beams, Lightning Chains, Tossing Alchemy Flasks
 	for f in _fx:
 		var t := 1.0 - float(f["life"]) / maxf(0.01, float(f["max_life"]))
 		var alpha := maxf(0.0, 1.0 - t)
@@ -1173,24 +1537,23 @@ func _draw() -> void:
 			"meteor":
 				var mp := Vector2(float(f["tx"]), float(f["ty"]))
 				if not bool(f["impacted"]):
-					# Pixel target warning circle
 					draw_arc(mp, float(f["radius"]) * (0.45 + t * 0.55), 0.0, TAU, 24, Color(0.95, 0.36, 0.22, 0.75), 3.0)
 					var fall_p := minf(1.0, t / 0.72)
 					var start_p := Vector2(float(f["sx"]), float(f["sy"]))
 					var flask_pos := start_p.lerp(mp, fall_p) + Vector2(0.0, -sin(fall_p * PI) * 145.0)
-					# Spinning Sunfire Alchemy Flask pixel sprite (weapons idx 3)!
 					var src := Rect2(3.0 * 64.0, 0.0, 64.0, 64.0)
-					draw_set_transform(flask_pos, fall_p * TAU * 2.5, Vector2(0.88, 0.88))
+					draw_set_transform(flask_pos, fall_p * TAU * 2.5, Vector2(0.84, 0.84))
 					draw_texture_rect_region(_weapons_tex, Rect2(-32.0, -32.0, 64.0, 64.0), src)
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"beam":
 				var bp: Vector2 = f["pos"]
 				var bw := 54.0 * (1.0 - t * 0.4)
-				draw_rect(Rect2(bp.x - bw * 0.5, ARENA_RECT.position.y, bw, bp.y - ARENA_RECT.position.y + 16.0), Color(0.88, 0.56, 0.08, alpha * 0.45))
-				draw_rect(Rect2(bp.x - bw * 0.34, ARENA_RECT.position.y, bw * 0.68, bp.y - ARENA_RECT.position.y + 16.0), Color(1.0, 0.84, 0.32, alpha * 0.75))
-				draw_rect(Rect2(bp.x - bw * 0.16, ARENA_RECT.position.y, bw * 0.32, bp.y - ARENA_RECT.position.y + 16.0), Color(1.0, 1.0, 0.94, alpha * 0.95))
+				var top_y := bp.y - 520.0
+				draw_rect(Rect2(bp.x - bw * 0.5, top_y, bw, 536.0), Color(0.88, 0.56, 0.08, alpha * 0.45))
+				draw_rect(Rect2(bp.x - bw * 0.34, top_y, bw * 0.68, 536.0), Color(1.0, 0.84, 0.32, alpha * 0.75))
+				draw_rect(Rect2(bp.x - bw * 0.16, top_y, bw * 0.32, 536.0), Color(1.0, 1.0, 0.94, alpha * 0.95))
 
-	# ALL Pixel Sprite-Sheet Sequence VFX (Slash, Frost Nova, Lightning Burst, Violet Cross, Fire Cloud, Dawn Star, Hit/Crit Sparks, Pop Smoke!)
+	# 12. Pixel Sprite-Sheet Sequence VFX
 	for v in _vfx_anims:
 		var prog := clampf(1.0 - float(v["life"]) / maxf(0.001, float(v["max_life"])), 0.0, 0.999)
 		var f_idx := int(v["start_frame"]) + int(floor(prog * float(v["frame_count"])))
@@ -1200,16 +1563,37 @@ func _draw() -> void:
 		draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src, Color(v["tint"]))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Outlined Pixel Chunks & Sunlit Pollen
+	# 13. Outlined Pixel Chunks, Butterflies, Sunlit Pollen & Soft Drifting Cloud Shadows
 	for p in _particles:
 		var s := float(p["size"])
 		var pos: Vector2 = p["pos"]
 		draw_rect(Rect2(pos - Vector2(s * 0.5 + 1.0, s * 0.5 + 1.0), Vector2(s + 2.0, s + 2.0)), Color("#3d261c", 0.65))
 		draw_rect(Rect2(pos - Vector2(s * 0.5, s * 0.5), Vector2(s, s)), p["color"])
-	for m in _pollen:
-		draw_rect(Rect2(Vector2(m["pos"]), Vector2(4.0, 4.0)), Color(1.0, 0.98, 0.82, 0.55))
 
-	# Soul Knight Prequel Elastic 4-Way Outlined Damage Numbers!
+	for b in _butterflies:
+		var home: Vector2 = b["home"]
+		var ph := float(b["phase"])
+		var bp := home + Vector2(cos(_elapsed * 1.1 + ph) * 48.0, sin(_elapsed * 1.7 + ph) * 32.0)
+		if bp.x < cam_tl.x or bp.x > cam_br.x or bp.y < cam_tl.y or bp.y > cam_br.y:
+			continue
+		var wing := 5.0 if sin(_elapsed * 16.0 + ph) > 0.0 else 2.0
+		var bcol: Color = b["col"]
+		draw_rect(Rect2(bp.x - wing - 1.0, bp.y - 3.0, wing, 6.0), bcol)
+		draw_rect(Rect2(bp.x + 1.0, bp.y - 3.0, wing, 6.0), bcol)
+		draw_rect(Rect2(bp.x - 1.0, bp.y - 2.0, 2.0, 5.0), Color("#3d261c"))
+
+	for m in _pollen:
+		var mp: Vector2 = m["pos"]
+		if mp.x >= cam_tl.x and mp.x <= cam_br.x and mp.y >= cam_tl.y and mp.y <= cam_br.y:
+			draw_rect(Rect2(mp, Vector2(4.0, 4.0)), Color(1.0, 0.98, 0.82, 0.55))
+
+	for cl in _clouds:
+		var cp: Vector2 = cl["pos"]
+		draw_set_transform(cp, 0.0, Vector2(1.0, float(cl["ry"]) / float(cl["rx"])))
+		draw_circle(Vector2.ZERO, float(cl["rx"]), Color(0.14, 0.28, 0.16, 0.085))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 14. Elastic 4-Way Outlined Damage Numbers
 	var font := ThemeDB.fallback_font
 	for ft in _float_texts:
 		var p: Vector2 = ft["pos"]
@@ -1223,3 +1607,77 @@ func _draw() -> void:
 		for off in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(2, 2)]:
 			draw_string(font, p + off, txt, HORIZONTAL_ALIGNMENT_CENTER, -1, sz, oc)
 		draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, -1, sz, Color(col.r, col.g, col.b, alpha))
+
+# ==============================================================================
+# SCREEN-SPACE OVERLAY: VIRTUAL JOYSTICK + REAL-TIME CORNER MINIMAP
+# ==============================================================================
+func _draw_screen_overlay() -> void:
+	if not _running:
+		return
+	var font := ThemeDB.fallback_font
+
+	# 1. Corner Pixel Minimap (top-right below HUD: 422, 102, 106x106)
+	var mm := Rect2(422.0, 102.0, 106.0, 106.0)
+	_hud_overlay.draw_rect(mm.grow(3.0), Color("#3d261c"))
+	_hud_overlay.draw_rect(mm, Color(0.38, 0.68, 0.34, 0.90))
+	# Crossroads on minimap
+	var mx_c := mm.position.x + mm.size.x * 0.5
+	var my_c := mm.position.y + mm.size.y * 0.5
+	_hud_overlay.draw_rect(Rect2(mm.position.x + 4.0, my_c - 3.0, mm.size.x - 8.0, 6.0), Color("#ebd4aa", 0.85))
+	_hud_overlay.draw_rect(Rect2(mx_c - 3.0, mm.position.y + 4.0, 6.0, mm.size.y - 8.0), Color("#ebd4aa", 0.85))
+	_hud_overlay.draw_circle(Vector2(mx_c, my_c), 8.0, Color("#f2e3c2"))
+
+	var sx := mm.size.x / WORLD_W
+	var sy := mm.size.y / WORLD_H
+	for obs in _obstacles:
+		if obs["kind"] == "tree":
+			var op := mm.position + Vector2(float(obs["pos"].x) * sx, float(obs["pos"].y) * sy)
+			_hud_overlay.draw_circle(op, 2.6, Color("#2f6e33"))
+	for bp in _breeze_pads:
+		var pp := mm.position + Vector2(float(bp["pos"].x) * sx, float(bp["pos"].y) * sy)
+		_hud_overlay.draw_circle(pp, 3.0, Color("#6ef2d6"))
+	for e in _enemies:
+		if not is_instance_valid(e) or e.hp <= 0:
+			continue
+		var ep := mm.position + Vector2(e.position.x * sx, e.position.y * sy)
+		if e.is_boss:
+			var pr := 5.5 + sin(_elapsed * 9.0) * 1.4
+			_hud_overlay.draw_circle(ep, pr, Color("#ffca4b"))
+			_hud_overlay.draw_circle(ep, 3.8, Color("#ef4444"))
+		elif e.is_mimic:
+			_hud_overlay.draw_circle(ep, 4.2, Color("#ffca4b"))
+		else:
+			_hud_overlay.draw_rect(Rect2(ep - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("#ff6b6b"))
+
+	# Player position marker on minimap
+	var pl_mm := mm.position + Vector2(_player_pos.x * sx, _player_pos.y * sy)
+	_hud_overlay.draw_circle(pl_mm, 4.6, Color("#3d261c"))
+	_hud_overlay.draw_circle(pl_mm, 3.2, Color("#fffef4"))
+	_hud_overlay.draw_string(font, Vector2(mm.position.x, mm.end.y + 14.0), "兔村草地", HORIZONTAL_ALIGNMENT_CENTER, mm.size.x, 12, Color("#fff9e3"))
+
+	# 2. Cozy Sephiria Floating Virtual Joystick Wheel!
+	var j_alpha := 0.92 if (_joy_active or _move_dir.length() > 0.05 and _player_vel.length() > 30.0) else 0.56
+	var outer_r := JOY_MAX_R + 8.0
+	# Soft warm cream parchment outer wheel
+	_hud_overlay.draw_circle(_joy_origin, outer_r, Color(0.98, 0.94, 0.84, 0.34 * j_alpha))
+	_hud_overlay.draw_arc(_joy_origin, outer_r, 0.0, TAU, 36, Color(0.24, 0.15, 0.11, 0.72 * j_alpha), 4.0)
+	_hud_overlay.draw_arc(_joy_origin, outer_r - 5.0, 0.0, TAU, 36, Color(1.0, 0.96, 0.82, 0.75 * j_alpha), 2.0)
+
+	# 4 subtle directional ticks on outer ring
+	for k in range(4):
+		var a := float(k) * PI * 0.5
+		var p0 := _joy_origin + Vector2.from_angle(a) * (outer_r - 12.0)
+		var p1 := _joy_origin + Vector2.from_angle(a) * (outer_r - 4.0)
+		_hud_overlay.draw_line(p0, p1, Color(0.36, 0.24, 0.16, 0.55 * j_alpha), 3.0)
+
+	# Active direction stem & highlight arc
+	var delta := _joy_knob - _joy_origin
+	if delta.length() > 6.0:
+		_hud_overlay.draw_line(_joy_origin, _joy_knob, Color(1.0, 0.82, 0.32, 0.80), 8.0)
+
+	# Tactile golden-oak thumbstick knob
+	var knob_r := 25.0
+	_hud_overlay.draw_circle(_joy_knob + Vector2(0, 3), knob_r, Color(0.24, 0.15, 0.11, 0.35 * j_alpha))
+	_hud_overlay.draw_circle(_joy_knob, knob_r, Color(0.96, 0.76, 0.28, 0.94 * j_alpha))
+	_hud_overlay.draw_circle(_joy_knob + Vector2(-4, -5), knob_r * 0.42, Color(1.0, 0.96, 0.80, 0.75 * j_alpha))
+	_hud_overlay.draw_arc(_joy_knob, knob_r, 0.0, TAU, 24, Color(0.24, 0.15, 0.11, 0.92 * j_alpha), 3.5)

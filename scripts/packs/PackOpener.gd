@@ -699,6 +699,10 @@ func _enter_reveal() -> void:
 		var p: Dictionary = pulls[i]
 		p["flipped"] = false
 		p["flip_anim"] = 0.0
+		p["launch_delay"] = float(i) * 0.11
+		p["launch_t"] = 0.0
+		p["suspense_t"] = 0.0
+		p["suspense_active"] = false
 		p["result"] = {}
 		_rolled_cards.append(p)
 		_spawn_reveal_card_ui(i, p)
@@ -721,9 +725,11 @@ func _spawn_reveal_card_ui(idx: int, pull: Dictionary) -> void:
 	var cy := 288.0
 
 	var root := Control.new()
-	root.position = Vector2(cx, cy)
+	# Start tucked inside pack mouth for dramatic staggered arc fan-out!
+	root.position = Vector2(189.0, 620.0)
 	root.size = Vector2(card_w, card_h)
 	root.pivot_offset = Vector2(card_w * 0.5, card_h * 0.5)
+	root.scale = Vector2(0.35, 0.35)
 	_reveal_cards_layer.add_child(root)
 
 	# Back face
@@ -793,11 +799,11 @@ func _spawn_reveal_card_ui(idx: int, pull: Dictionary) -> void:
 	front.add_child(hero_frame)
 
 	var hero_rect := TextureRect.new()
+	hero_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero_rect.texture = _make_atlas(_heroes_tex, Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, 0.0, HERO_SRC_SIZE, HERO_SRC_SIZE))
 	hero_rect.position = Vector2(23, 41)
 	hero_rect.size = Vector2(116, 116)
-	hero_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	front.add_child(hero_rect)
 
@@ -844,6 +850,7 @@ func _spawn_reveal_card_ui(idx: int, pull: Dictionary) -> void:
 		"hero_rect": hero_rect,
 		"stars_lbl": stars_lbl,
 		"badge_lbl": badge_lbl,
+		"base_x": cx,
 		"base_y": cy,
 	})
 
@@ -851,8 +858,16 @@ func _on_card_clicked(idx: int) -> void:
 	if idx < 0 or idx >= _rolled_cards.size():
 		return
 	var pull: Dictionary = _rolled_cards[idx]
+	if bool(pull["suspense_active"]):
+		return
 	if not bool(pull["flipped"]):
-		_flip_card(idx)
+		var rkey: String = pull["rarity"]
+		if rkey == "epic" or rkey == "legendary":
+			pull["suspense_active"] = true
+			pull["suspense_t"] = 0.34 if rkey == "legendary" else 0.24
+			AudioManager.play_suspense()
+		else:
+			_flip_card(idx)
 	else:
 		_open_inspect(idx)
 
@@ -860,6 +875,7 @@ func _flip_card(idx: int) -> void:
 	var pull: Dictionary = _rolled_cards[idx]
 	if bool(pull["flipped"]):
 		return
+	pull["suspense_active"] = false
 	pull["flipped"] = true
 	pull["flip_anim"] = 0.01
 	var res := GameState.apply_card_pull(String(pull["hero_id"]), int(pull["shards"]))
@@ -884,9 +900,23 @@ func _flip_card(idx: int) -> void:
 			badge.text = "★ 已满星 ★"
 		badge.add_theme_color_override("font_color", Color("#3b8a3b"))
 
-	AudioManager.play_card_flip(String(pull["rarity"]))
-	if String(pull["rarity"]) == "legendary" or String(pull["rarity"]) == "epic":
-		_shake_t = 0.18
+	var rkey: String = pull["rarity"]
+	AudioManager.play_card_flip(rkey)
+	if rkey == "legendary" or rkey == "epic":
+		_shake_t = 0.24 if rkey == "legendary" else 0.16
+		var cx := float(cn["base_x"]) + 81.0
+		var cy := float(cn["base_y"]) + 146.0
+		var burst_col := Color("#ffca4b") if rkey == "legendary" else Color("#eb7fb0")
+		for _k in range(28 if rkey == "legendary" else 16):
+			var a := randf() * TAU
+			var spd := randf_range(140.0, 380.0)
+			_confetti.append({
+				"pos": Vector2(cx, cy),
+				"vel": Vector2.from_angle(a) * spd + Vector2(0.0, -90.0),
+				"col": burst_col if _k % 2 == 0 else Color("#fff9dc"),
+				"size": randf_range(6.0, 11.0),
+				"life": randf_range(0.45, 0.85),
+			})
 	_check_all_flipped()
 
 func _flip_all_cards() -> void:
@@ -1059,19 +1089,51 @@ func _process(delta: float) -> void:
 			var pull: Dictionary = _rolled_cards[i]
 			var cn: Dictionary = _reveal_card_nodes[i]
 			var root: Control = cn["root"]
+			var target_pos := Vector2(float(cn["base_x"]), float(cn["base_y"]) + sin(_time * 2.2 + float(i) * 1.1) * 4.5)
+
+			# Staggered elastic arc ejection from pack mouth!
+			if float(pull["launch_delay"]) > 0.0:
+				pull["launch_delay"] = maxf(0.0, float(pull["launch_delay"]) - delta)
+				root.position = Vector2(189.0, 620.0)
+				root.scale = Vector2(0.35, 0.35)
+				continue
+			var lt := float(pull["launch_t"])
+			if lt < 1.0:
+				lt = minf(1.0, lt + delta * 3.1)
+				pull["launch_t"] = lt
+				var ease_out := 1.0 - pow(1.0 - lt, 3.0)
+				var start_p := Vector2(189.0, 600.0)
+				var cur_p := start_p.lerp(target_pos, ease_out)
+				cur_p.y -= sin(ease_out * PI) * 95.0
+				root.position = cur_p
+				var sc_e := lerpf(0.38, 1.0, ease_out)
+				root.scale = Vector2(sc_e, sc_e)
+				root.rotation = lerpf((float(i) - 1.0) * 0.32, _tilt.x * 0.035, ease_out)
+				continue
+
+			# Epic / Legendary suspense charge-up rumble!
+			if bool(pull["suspense_active"]):
+				pull["suspense_t"] = float(pull["suspense_t"]) - delta
+				var jib := Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
+				root.position = target_pos + jib
+				root.scale = Vector2(1.07, 1.07)
+				if float(pull["suspense_t"]) <= 0.0:
+					_flip_card(i)
+				continue
+
 			var anim := float(pull["flip_anim"])
 			if bool(pull["flipped"]) and anim < 1.0:
 				anim = minf(1.0, anim + delta * 3.8)
 				pull["flip_anim"] = anim
 				var sx := absf(cos(anim * PI))
-				root.scale = Vector2(maxf(0.04, sx), 1.0 + sin(anim * PI) * 0.06)
+				root.scale = Vector2(maxf(0.04, sx), 1.0 + sin(anim * PI) * 0.08)
 				var show_front := anim >= 0.5
 				cn["back"].visible = not show_front
 				cn["front"].visible = show_front
 			else:
 				root.scale = Vector2(1.0 - absf(_tilt.x) * 0.03, 1.0)
 
-			root.position.y = float(cn["base_y"]) + sin(_time * 2.2 + float(i) * 1.1) * 4.5
+			root.position = target_pos
 			root.rotation = _tilt.x * 0.035
 			if bool(pull["flipped"]):
 				var hmat: ShaderMaterial = cn["holo_mat"]
@@ -1124,7 +1186,7 @@ func _draw() -> void:
 		draw_circle(Vector2(hx, sy), 9.0, Color("#fffdf2"))
 		draw_arc(Vector2(hx, sy), 9.0, 0.0, TAU, 16, Color("#3d261c"), 3.0)
 
-	# Vertical rarity light pillars behind cards in REVEAL state
+	# Vertical rarity light pillars & Suspense Charge Rings in REVEAL state
 	if _state == State.REVEAL:
 		for i in range(_rolled_cards.size()):
 			var pull: Dictionary = _rolled_cards[i]
@@ -1136,6 +1198,10 @@ func _draw() -> void:
 			if rkey == "epic" or rkey == "legendary" or bool(pull["flipped"]):
 				draw_rect(Rect2(cx - 56.0, 180.0, 112.0, 560.0), Color(col.r, col.g, col.b, alpha * 0.55))
 				draw_rect(Rect2(cx - 28.0, 180.0, 56.0, 560.0), Color(col.r, col.g, col.b, alpha))
+			if bool(pull["suspense_active"]):
+				var ring_r := 76.0 + sin(_time * 28.0) * 14.0
+				draw_arc(Vector2(cx, 434.0), ring_r, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.88), 6.0)
+				draw_arc(Vector2(cx, 434.0), ring_r * 0.72, 0.0, TAU, 24, Color(1.0, 0.98, 0.85, 0.92), 3.0)
 
 	# Draw confetti particles on top
 	for c in _confetti:
