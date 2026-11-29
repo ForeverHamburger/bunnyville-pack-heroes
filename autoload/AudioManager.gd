@@ -37,6 +37,12 @@ func _bake_all_clips() -> void:
 	_clips["flip_epic"] = _make_arpeggio([587.3, 740.0, 880.0, 1174.7], 0.06, "triangle", 0.34)
 	_clips["flip_legendary"] = _make_arpeggio([523.2, 659.3, 784.0, 1046.5, 1318.5, 1568.0], 0.055, "sine", 0.38)
 	_clips["star_up"] = _make_arpeggio([587.3, 740.0, 880.0, 1174.7, 1480.0], 0.055, "square", 0.24)
+	_clips["frost"] = _make_sweep(940.0, 1520.0, 0.11, "triangle", 0.25, 0.20)
+	_clips["lightning"] = _make_sweep(1350.0, 380.0, 0.09, "square", 0.20, 0.12)
+	_clips["dagger"] = _make_sweep(920.0, 460.0, 0.055, "triangle", 0.22, 0.05)
+	_clips["meteor"] = _make_sweep(190.0, 52.0, 0.22, "square", 0.34, 0.35)
+	_clips["starbeam"] = _make_arpeggio([659.3, 987.8, 1318.5], 0.055, "sine", 0.30)
+	_clips["talent"] = _make_arpeggio([659.3, 987.8, 1318.5], 0.06, "triangle", 0.32)
 	for i in range(PENTATONIC.size()):
 		var f: float = PENTATONIC[i]
 		_clips["coin_%d" % i] = _make_sweep(f, f * 1.25, 0.065, "triangle", 0.26, 0.0)
@@ -54,6 +60,12 @@ func _play_clip(clip_name: String, vol_offset_db: float = 0.0, pitch: float = 1.
 	p.play()
 
 func play_slash() -> void: _play_clip("slash", -1.0)
+func play_frost() -> void: _play_clip("frost", -2.0)
+func play_lightning() -> void: _play_clip("lightning", -3.0)
+func play_dagger() -> void: _play_clip("dagger", -2.0)
+func play_meteor() -> void: _play_clip("meteor", 0.0)
+func play_starbeam() -> void: _play_clip("starbeam", -1.0)
+func play_talent() -> void: _play_clip("talent", 0.0)
 func play_hit(is_crit: bool) -> void: _play_clip("crit" if is_crit else "hit", -2.0)
 func play_kill() -> void: _play_clip("kill", -1.0)
 func play_crystal() -> void: _play_clip("crystal", -1.0)

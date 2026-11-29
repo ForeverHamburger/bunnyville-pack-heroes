@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Godot 4.3+ Portrait True-Pixel Configuration (270x480) — Sephiria Cozy Style
+; Godot 4.3+ Portrait HD-Pixel Configuration (540x960 canvas_items HiDPI) — Sephiria Cozy Style
 
 config_version=5
 
 [application]
 
 config/name="BunnyvillePackHeroes"
-config/description="赛菲莉娅风清新童话像素 · 20秒草地爽刷 + 撕卡包升星 + 可拖拽星图天赋"
+config/description="赛菲莉娅风清新童话像素 · 20秒草地爽刷 + holo全息撕卡包 + 19节点晨曦星图"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/main_scene="res://scenes/Main.tscn"
 
@@ -17,19 +17,18 @@ AudioManager="*res://autoload/AudioManager.gd"
 
 [display]
 
-window/size/viewport_width=270
-window/size/viewport_height=480
+window/size/viewport_width=540
+window/size/viewport_height=960
 window/size/window_width_override=540
 window/size/window_height_override=960
 window/size/resizable=true
-window/stretch/mode="viewport"
+window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
-window/stretch/scale_mode="fractional"
 window/handheld/orientation=1
 
 [gui]
 
-theme/custom_font="res://assets/fonts/pixel_cjk.otf"
+theme/custom_font="res://assets/fonts/noto_sc_bold.otf"
 
 [input_devices]
 
@@ -40,6 +39,4 @@ pointing/emulate_touch_from_mouse=true
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-2d/snap/snap_2d_transforms_to_pixel=true
-2d/snap/snap_2d_vertices_to_pixel=true
 environment/defaults/default_clear_color=Color(0.455, 0.745, 0.388, 1)
