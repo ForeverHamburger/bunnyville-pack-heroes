@@ -11,6 +11,8 @@ const HERO_SRC_SIZE := 128.0
 
 var _heroes_tex: Texture2D
 var _selected_id: String = "bunny_knight"
+var _anim_time: float = 0.0
+var _insp_atlas: AtlasTexture
 
 var _hdr_lbl: Label
 var _card_btns: Dictionary = {}
@@ -30,10 +32,18 @@ var _insp_go_pack: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_heroes_tex = load("res://assets/sprites/heroes_atlas.png")
+	_heroes_tex = load("res://assets/sprites/heroes_anim.png")
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
 	_refresh()
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	if _insp_atlas != null and GameState.HERO_DEFS.has(_selected_id):
+		var idx := int(GameState.HERO_DEFS[_selected_id]["idx"])
+		var cyc := fposmod(_anim_time, 3.0)
+		var row := 1 if (cyc > 2.45 and cyc < 2.75) else 0
+		_insp_atlas.region = Rect2(float(idx) * HERO_SRC_SIZE, float(row) * HERO_SRC_SIZE, HERO_SRC_SIZE, HERO_SRC_SIZE)
 
 func _make_style(bg: Color, border: Color, bw: int = 3, radius: int = 12, px: int = 12, py: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -112,30 +122,30 @@ func _build_ui() -> void:
 		btn.add_child(rar)
 
 		var tex := TextureRect.new()
-		tex.texture = _make_atlas(int(hdef["idx"]))
-		tex.position = Vector2(32, 24)
-		tex.size = Vector2(96, 96)
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.texture = _make_atlas(int(hdef["idx"]))
+		tex.position = Vector2(39, 25)
+		tex.size = Vector2(82, 82)
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(tex)
 		_card_portraits[hid] = tex
 
 		var nm := _make_label(String(hdef["name"]), 15, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
-		nm.position = Vector2(4, 122)
+		nm.position = Vector2(4, 114)
 		nm.size = Vector2(152, 22)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(nm)
 
 		var st := _make_label("★☆☆☆☆", 14, Color("#d98b12"), HORIZONTAL_ALIGNMENT_CENTER)
-		st.position = Vector2(4, 144)
+		st.position = Vector2(4, 138)
 		st.size = Vector2(152, 20)
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(st)
 		_card_stars[hid] = st
 
 		var sh := _make_label("碎片 0/2", 12, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
-		sh.position = Vector2(4, 167)
+		sh.position = Vector2(4, 164)
 		sh.size = Vector2(152, 20)
 		sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(sh)
@@ -155,10 +165,10 @@ func _build_ui() -> void:
 	insp.add_child(pframe)
 
 	_insp_portrait = TextureRect.new()
-	_insp_portrait.position = Vector2(6, 6)
-	_insp_portrait.size = Vector2(104, 104)
 	_insp_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_insp_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_insp_portrait.position = Vector2(6, 6)
+	_insp_portrait.size = Vector2(104, 104)
 	pframe.add_child(_insp_portrait)
 
 	_insp_name = _make_label("白兔骑士 · 兔村小剑士", 20, Color("#3d261c"))
@@ -260,7 +270,8 @@ func _refresh() -> void:
 	var su := bool(sprog["unlocked"])
 	var sstars := int(sprog["stars"])
 
-	_insp_portrait.texture = _make_atlas(int(sdef["idx"]))
+	_insp_atlas = _make_atlas(int(sdef["idx"]))
+	_insp_portrait.texture = _insp_atlas
 	_insp_portrait.modulate = Color.WHITE if su else Color(0.28, 0.24, 0.22, 0.65)
 	_insp_name.text = "%s · %s" % [String(sdef["name"]), String(sdef["title"])]
 	_insp_rarity.text = "品质: %s" % String(sr["label"])

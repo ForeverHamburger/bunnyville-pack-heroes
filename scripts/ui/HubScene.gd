@@ -24,7 +24,7 @@ var _btn_tip: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_heroes_tex = load("res://assets/sprites/heroes_atlas.png")
+	_heroes_tex = load("res://assets/sprites/heroes_anim.png")
 	_seed_meadow()
 	_build_ui()
 	GameState.state_changed.connect(_refresh)
@@ -242,13 +242,26 @@ func _draw() -> void:
 		var spacing := 148.0 if row_cnt <= 3 else 130.0
 		var hx := VIEW_W * 0.5 + (float(col_idx) - float(row_cnt - 1) * 0.5) * spacing
 		var hy := (348.0 if cnt <= 3 else (302.0 + float(row) * 108.0))
-		var bob := sin(_time * 3.8 + float(i) * 1.1) * 6.0
+		# Ground oval shadow reacting to hop
+		var cycle := fposmod(_time + float(i) * 0.93, 3.6)
+		var anim_row := 0
+		var hop_y := sin(_time * 3.8 + float(i) * 1.1) * 3.0
+		if cycle > 2.95 and cycle < 3.22:
+			anim_row = 1 # Cute blink + squash breath
+			hop_y = 1.0
+		elif cycle > 1.35 and cycle < 1.55:
+			anim_row = 2 # Cheerful little hop!
+			hop_y = -6.0
+		elif cycle >= 1.55 and cycle < 1.68:
+			anim_row = 3 # Soft landing cushion
+			hop_y = 1.0
 
-		# Ground shadow
-		draw_circle(Vector2(hx, hy + 42.0), 34.0, Color(0.18, 0.32, 0.14, 0.32))
-		# Crisp HD 128x128 hero sprite rendered at 96x96
-		var src := Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, 0.0, HERO_SRC_SIZE, HERO_SRC_SIZE)
-		var dst := Rect2(hx - 48.0, hy - 48.0 + bob, 96.0, 96.0)
+		draw_set_transform(Vector2(hx, hy + 40.0), 0.0, Vector2(1.0, 0.42))
+		draw_circle(Vector2.ZERO, 34.0 - maxf(0.0, -hop_y) * 0.8, Color(0.18, 0.32, 0.14, 0.34))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		var src := Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, float(anim_row) * HERO_SRC_SIZE, HERO_SRC_SIZE, HERO_SRC_SIZE)
+		var dst := Rect2(hx - 48.0, hy - 48.0 + hop_y, 96.0, 96.0)
 		draw_texture_rect_region(_heroes_tex, dst, src)
 
 		# Name + Star pill under hero
@@ -257,6 +270,18 @@ func _draw() -> void:
 		draw_rect(pill, Color("#3d261c"), false, 2.0)
 		var lbl := "%s %d★" % [String(hdef["name"]).substr(0, 4), stars]
 		draw_string(font, Vector2(hx - 54.0, hy + 56.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, 108.0, 13, Color("#3d261c"))
+
+	# Fluttering pixel butterflies over the sunny meadow!
+	for bi in range(3):
+		var bt := _time * (0.75 + bi * 0.18) + float(bi) * 2.1
+		var bx := 70.0 + fposmod(bt * 48.0, 400.0)
+		var by := 258.0 + float(bi) * 58.0 + sin(bt * 3.8) * 18.0
+		var wing := 5.0 if sin(_time * 16.0 + float(bi) * 2.0) > 0.0 else 2.0
+		var bcols: Array[Color] = [Color("#fff380"), Color("#ffb3d9"), Color("#a6e8ff")]
+		var bcol: Color = bcols[bi]
+		draw_rect(Rect2(bx - wing - 1.0, by - 3.0, wing, 6.0), bcol)
+		draw_rect(Rect2(bx + 1.0, by - 3.0, wing, 6.0), bcol)
+		draw_rect(Rect2(bx - 1.0, by - 2.0, 2.0, 5.0), Color("#3d261c"))
 
 	# Floating sunlit pollen motes
 	for p in _pollen:
