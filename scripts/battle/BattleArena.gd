@@ -31,28 +31,43 @@ const STAGE_BIOMES: Array[Dictionary] = [
 	{
 		"name": "晨曦草地",
 		"boss_name": "巨型草芽史莱姆王",
-		"outer_col": Color("#3a7a36"),
-		"mm_turf": Color("#5cad4b"),
-		"mm_road": Color("#e0c18d"),
-		"mm_plaza": Color("#fff0c7"),
+		"outer_col": Color("#417848"),
+		"floor_a": Color("#5aa352"),
+		"floor_b": Color("#4c8f4a"),
+		"plaza_col": Color("#b8ad99"),
+		"rim_col": Color("#f0b432"),
+		"rune_col": Color("#7ef0d6"),
+		"mm_turf": Color("#56994c"),
+		"mm_road": Color("#c9a574"),
+		"mm_plaza": Color("#c9c2b2"),
 		"reward_mult": 1.0,
 	},
 	{
 		"name": "露珠花林",
 		"boss_name": "晶露花灵史莱姆王",
-		"outer_col": Color("#1e6e59"),
-		"mm_turf": Color("#3fa885"),
-		"mm_road": Color("#d4c4eb"),
-		"mm_plaza": Color("#eefaff"),
+		"outer_col": Color("#2d5c66"),
+		"floor_a": Color("#3f7e8a"),
+		"floor_b": Color("#356d78"),
+		"plaza_col": Color("#99a4bd"),
+		"rim_col": Color("#7ce8ff"),
+		"rune_col": Color("#7ce8ff"),
+		"mm_turf": Color("#3c7a82"),
+		"mm_road": Color("#a89ec2"),
+		"mm_plaza": Color("#b5c2db"),
 		"reward_mult": 1.18,
 	},
 	{
 		"name": "史莱姆王座",
 		"boss_name": "黄金史莱姆大帝",
-		"outer_col": Color("#69461d"),
-		"mm_turf": Color("#b88e3d"),
-		"mm_road": Color("#d9b184"),
-		"mm_plaza": Color("#ffe48c"),
+		"outer_col": Color("#6e6638"),
+		"floor_a": Color("#9e944d"),
+		"floor_b": Color("#877e40"),
+		"plaza_col": Color("#c9b58a"),
+		"rim_col": Color("#f0b432"),
+		"rune_col": Color("#ffd954"),
+		"mm_turf": Color("#8f8745"),
+		"mm_road": Color("#cbb48a"),
+		"mm_plaza": Color("#e0cf9c"),
 		"reward_mult": 1.38,
 	},
 ]
@@ -120,7 +135,22 @@ var _phantom_clones: Array[Dictionary] = []
 var _radiant_haste_t: float = 0.0
 var _pixelfx_cd: Dictionary = {}
 
-# Handcrafted Pixel Map Environment Data
+# V4 Pure-Code Lush Biome Tilemap & Y-Sorted Grounded Props Data
+var _v4_tiles_tex: Texture2D
+var _v4_props_tex: Texture2D
+var _v4_map_data: Dictionary = {}
+var _v4_tiles_decals: Dictionary = {}
+var _v4_props_defs: Dictionary = {}
+var _v4_ground_props: Array[Dictionary] = []
+var _v4_prop_shadows: Array[Dictionary] = []
+var _v4_decals: Array = []
+var _v4_ground_grid: Array = []
+var _v4_overlay_grid: Array = []
+var _v4_outer_color: Color = Color("#417848")
+var _v4_tile_cols: int = 16
+var _world_ysort: Node2D
+var _minimap_frame_tex: Texture2D
+
 var _obstacles: Array[Dictionary] = []
 var _grass_tufts: Array[Dictionary] = []
 var _breeze_pads: Array[Dictionary] = []
@@ -143,6 +173,15 @@ var _boss_bar: ProgressBar
 var _summary_backdrop: ColorRect
 var _summary_body: Label
 
+static func _load_json_dict(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_biome_idx = clampi(GameState.selected_stage_idx, 0, STAGE_BIOMES.size() - 1)
@@ -153,10 +192,34 @@ func _ready() -> void:
 	_env_tex = load("res://assets/sprites/env_atlas.png")
 	_tiles_tex = load("res://assets/sprites/battle_tiles.png")
 	_hit_shader = load("res://shaders/hit_flash.gdshader")
+	_minimap_frame_tex = load("res://assets/ui/v4/minimap_frame.png")
+
+	# Load V4 biome tiles, props & map JSON!
+	_v4_tiles_tex = load("res://assets/env/tiles_%d.png" % _biome_idx)
+	_v4_props_tex = load("res://assets/env/props_%d.png" % _biome_idx)
+	var tiles_json := _load_json_dict("res://assets/env/tiles_%d.json" % _biome_idx)
+	_v4_tile_cols = int(tiles_json.get("cols", 16))
+	_v4_tiles_decals = tiles_json.get("decals", {})
+	var props_all := _load_json_dict("res://assets/env/props.json")
+	var biomes_dict: Dictionary = props_all.get("biomes", {})
+	var b_entry: Dictionary = biomes_dict.get(str(_biome_idx), {})
+	_v4_props_defs = b_entry.get("props", {})
+	_v4_map_data = _load_json_dict("res://assets/env/map_%d.json" % _biome_idx)
+	_v4_ground_grid = _v4_map_data.get("ground", [])
+	_v4_overlay_grid = _v4_map_data.get("overlay", [])
+	_v4_decals = _v4_map_data.get("decals", [])
+	_v4_outer_color = Color(String(_v4_map_data.get("outer_color", "#417848")))
 
 	_camera = Camera2D.new()
 	_camera.position = Vector2(WORLD_W * 0.5, WORLD_H * 0.5)
 	add_child(_camera)
+
+	# Y-Sorted world layer for trees, bushes, lanterns, pillars, heroes, enemies & Boss!
+	_world_ysort = Node2D.new()
+	_world_ysort.y_sort_enabled = true
+	_world_ysort.z_index = 10
+	_world_ysort.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_world_ysort)
 
 	_vfx_layer = Node2D.new()
 	_vfx_layer.z_index = 18
@@ -168,64 +231,75 @@ func _ready() -> void:
 	start_run()
 
 # ==============================================================================
-# HANDCRAFTED PIXEL WOODLAND MAP LAYOUT (1440 x 1440)
+# V4 LUSH PURE-CODE BIOME WORLD LAYOUT (1440 x 1440) WITH Y-SORTED GROUNDED PROPS
 # ==============================================================================
 func _build_map_world() -> void:
 	_obstacles.clear()
 	_grass_tufts.clear()
 	_breeze_pads.clear()
+	_v4_ground_props.clear()
+	_v4_prop_shadows.clear()
 	_clouds.clear()
 	_butterflies.clear()
 	_pollen.clear()
 
-	# 1. Strategic woodland landmarks & cover (4 quadrants around central stone plaza & crossroads)
-	var tree_spots := [
-		Vector2(450, 440), Vector2(990, 440), Vector2(450, 1000), Vector2(990, 1000),
-		Vector2(210, 230), Vector2(540, 210), Vector2(900, 210), Vector2(1230, 230),
-		Vector2(210, 520), Vector2(1230, 520), Vector2(210, 920), Vector2(1230, 920),
-		Vector2(220, 1210), Vector2(540, 1230), Vector2(900, 1230), Vector2(1220, 1210),
-	]
-	for p in tree_spots:
-		_obstacles.append({ "kind": "tree", "env_idx": 0, "pos": p, "radius": 28.0, "scale": 1.50 })
+	# Populate breeze speed pads from V4 map JSON
+	var pads_arr: Array = _v4_map_data.get("pads", [])
+	if pads_arr.is_empty():
+		pads_arr = [
+			{"x": 312.0, "y": 720.0}, {"x": 1128.0, "y": 720.0},
+			{"x": 720.0, "y": 312.0}, {"x": 720.0, "y": 1128.0},
+		]
+	for bp in pads_arr:
+		_breeze_pads.append({ "pos": Vector2(float(bp["x"]), float(bp["y"])), "cd": 0.0 })
 
-	var bush_spots := [
-		Vector2(560, 560), Vector2(880, 560), Vector2(560, 880), Vector2(880, 880),
-		Vector2(360, 290), Vector2(1080, 290), Vector2(360, 1150), Vector2(1080, 1150),
-	]
-	for p in bush_spots:
-		_obstacles.append({ "kind": "bush", "env_idx": 1, "pos": p, "radius": 22.0, "scale": 1.125 })
+	# Populate grounded props, contact shadows, collision obstacles & Y-sorted sprites!
+	var map_props: Array = _v4_map_data.get("props", [])
+	for mp in map_props:
+		var pname := String(mp.get("name", ""))
+		if not _v4_props_defs.has(pname):
+			continue
+		var pdef: Dictionary = _v4_props_defs[pname]
+		var foot := Vector2(float(mp["x"]), float(mp["y"]))
+		var rad := float(mp.get("r", pdef.get("radius", 0.0)))
+		var rect_a: Array = pdef["rect"]
+		var anch_a: Array = pdef["anchor"]
+		var src_r := Rect2(float(rect_a[0]), float(rect_a[1]), float(rect_a[2]), float(rect_a[3]))
+		var anch := Vector2(float(anch_a[0]), float(anch_a[1]))
 
-	var rock_spots := [
-		Vector2(330, 560), Vector2(1110, 560), Vector2(330, 880), Vector2(1110, 880),
-	]
-	for p in rock_spots:
-		_obstacles.append({ "kind": "rock", "env_idx": 5, "pos": p, "radius": 20.0, "scale": 1.0 })
+		if pdef.has("shadow"):
+			var sh: Dictionary = pdef["shadow"]
+			var sr: Array = sh["rect"]
+			var sa: Array = sh["anchor"]
+			_v4_prop_shadows.append({
+				"src": Rect2(float(sr[0]), float(sr[1]), float(sr[2]), float(sr[3])),
+				"dst": Rect2(roundf(foot.x - float(sa[0])), roundf(foot.y - float(sa[1])), float(sr[2]), float(sr[3])),
+			})
 
-	# 2. East & West Breeze Speed Pads (rewards exploring with the joystick!)
-	_breeze_pads.append({ "pos": Vector2(312.0, 720.0), "cd": 0.0 })
-	_breeze_pads.append({ "pos": Vector2(1128.0, 720.0), "cd": 0.0 })
-	_breeze_pads.append({ "pos": Vector2(720.0, 312.0), "cd": 0.0 })
-	_breeze_pads.append({ "pos": Vector2(720.0, 1128.0), "cd": 0.0 })
+		if String(pdef.get("layer", "ysort")) == "ground":
+			_v4_ground_props.append({
+				"src": src_r,
+				"dst": Rect2(roundf(foot.x - anch.x), roundf(foot.y - anch.y), src_r.size.x, src_r.size.y),
+			})
+		elif _v4_props_tex != null:
+			var sp := Sprite2D.new()
+			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sp.centered = false
+			var at := AtlasTexture.new()
+			at.atlas = _v4_props_tex
+			at.region = src_r
+			sp.texture = at
+			sp.position = Vector2(roundf(foot.x), roundf(foot.y))
+			sp.offset = Vector2(-anch.x, -anch.y)
+			_world_ysort.add_child(sp)
 
-	# 3. Interactive Swaying Pixel Grass & Wildflower Tufts (bend when stepped on!)
+		if rad > 1.0:
+			var kind := "tree" if pname.begins_with("tree") else ("bush" if pname == "bush" else "rock")
+			_obstacles.append({ "kind": kind, "pos": foot, "radius": rad })
+
+	# Ambient butterflies & sunlit pollen motes across the biome
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261129 + _biome_idx * 97
-	for i in range(96):
-		var gp := Vector2(rng.randf_range(96.0, WORLD_W - 96.0), rng.randf_range(96.0, WORLD_H - 96.0))
-		if absf(gp.x - 720.0) < 138.0 and absf(gp.y - 720.0) < 138.0:
-			continue
-		if absf(gp.x - 720.0) < 52.0 or absf(gp.y - 720.0) < 52.0:
-			continue
-		_grass_tufts.append({
-			"pos": gp,
-			"env_idx": 4 if i % 3 == 0 else 3,
-			"bend": 0.0,
-			"bend_vel": 0.0,
-			"phase": rng.randf() * TAU,
-			"scale": 0.75 if i % 2 == 0 else 0.875,
-		})
-
-	# 4. Fluttering pixel butterflies across the biome
 	var bcols: Array[Color] = [Color("#fff380"), Color("#ffb3d9"), Color("#a6e8ff")]
 	for i in range(9):
 		_butterflies.append({
@@ -233,9 +307,7 @@ func _build_map_world() -> void:
 			"phase": rng.randf() * TAU,
 			"col": bcols[i % bcols.size()],
 		})
-
-	# 5. Golden sunlit pollen motes
-	for i in range(36):
+	for i in range(32):
 		_pollen.append({
 			"pos": Vector2(rng.randf_range(60.0, WORLD_W - 60.0), rng.randf_range(60.0, WORLD_H - 60.0)),
 			"speed": rng.randf_range(14.0, 28.0),
@@ -256,12 +328,12 @@ func _build_hud() -> void:
 	_hud_overlay.draw.connect(_draw_screen_overlay)
 	_hud_layer.add_child(_hud_overlay)
 
-	# Top Pure 9-Slice Pixel Parchment HUD Bar
+	# Top V4 Dark-Wood & Gold-Trim Battle HUD Bar
 	var top := PanelContainer.new()
 	top.position = Vector2(10, 8)
 	top.size = Vector2(VIEW_W - 20, 84)
 	top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	top.add_theme_stylebox_override("panel", BunnyUI.make_parchment_panel(14, true))
+	top.add_theme_stylebox_override("panel", BunnyUI.make_hud_panel())
 	_hud_layer.add_child(top)
 
 	var hb := HBoxContainer.new()
@@ -275,34 +347,34 @@ func _build_hud() -> void:
 	hb.add_child(left)
 
 	var g_row := HBoxContainer.new()
-	g_row.add_theme_constant_override("separation", 4)
-	var ico_g := BunnyUI.make_pixel_icon(0, 20.0)
+	g_row.add_theme_constant_override("separation", 5)
+	var ico_g := BunnyUI.make_v4_icon("coin", 20.0)
 	ico_g.custom_minimum_size = Vector2(20, 20)
 	g_row.add_child(ico_g)
-	_lbl_gold = BunnyUI.make_label("+0 金币", 15, Color("#8a4f00"))
+	_lbl_gold = BunnyUI.make_label("+0 金币", 15, Color("#ffe88a"), HORIZONTAL_ALIGNMENT_LEFT, 2, BunnyUI.INK)
 	g_row.add_child(_lbl_gold)
 	left.add_child(g_row)
 
 	var c_row := HBoxContainer.new()
-	c_row.add_theme_constant_override("separation", 4)
-	var ico_c := BunnyUI.make_pixel_icon(1, 20.0)
+	c_row.add_theme_constant_override("separation", 5)
+	var ico_c := BunnyUI.make_v4_icon("crystal", 20.0)
 	ico_c.custom_minimum_size = Vector2(20, 20)
 	c_row.add_child(ico_c)
-	_lbl_crystal = BunnyUI.make_label("+0 魔晶", 15, Color("#15659c"))
+	_lbl_crystal = BunnyUI.make_label("+0 魔晶", 15, Color("#8ce4ff"), HORIZONTAL_ALIGNMENT_LEFT, 2, BunnyUI.INK)
 	c_row.add_child(_lbl_crystal)
 	left.add_child(c_row)
 
 	var center := VBoxContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 5)
+	center.add_theme_constant_override("separation", 4)
 	hb.add_child(center)
-	_lbl_timer = BunnyUI.make_label("20.0s", 24, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl_timer = BunnyUI.make_label("20.0s", 22, Color("#fffbef"), HORIZONTAL_ALIGNMENT_CENTER, 3, BunnyUI.INK)
 	center.add_child(_lbl_timer)
 
-	_timer_bar = BunnyUI.make_progress_bar(BunnyUI.EMERALD)
+	_timer_bar = BunnyUI.make_progress_bar(BunnyUI.GOLD)
 	_timer_bar.value = 100.0
-	_timer_bar.custom_minimum_size = Vector2(162, 16)
+	_timer_bar.custom_minimum_size = Vector2(162, 14)
 	center.add_child(_timer_bar)
 
 	var right := VBoxContainer.new()
@@ -310,17 +382,32 @@ func _build_hud() -> void:
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.add_theme_constant_override("separation", 4)
 	hb.add_child(right)
-	var stg_tag := BunnyUI.make_label("◆ " + String(biome["name"]), 13, BunnyUI.INK_SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
-	right.add_child(stg_tag)
-	_lbl_kills = BunnyUI.make_label("击破 0", 16, BunnyUI.INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	right.add_child(_lbl_kills)
+	var stg_row := HBoxContainer.new()
+	stg_row.alignment = BoxContainer.ALIGNMENT_END
+	stg_row.add_theme_constant_override("separation", 4)
+	var ico_st := BunnyUI.make_v4_icon("star", 16.0)
+	ico_st.custom_minimum_size = Vector2(16, 16)
+	stg_row.add_child(ico_st)
+	var stg_tag := BunnyUI.make_label(String(biome["name"]), 13, Color("#ffe88a"), HORIZONTAL_ALIGNMENT_RIGHT, 2, BunnyUI.INK)
+	stg_row.add_child(stg_tag)
+	right.add_child(stg_row)
 
-	# Dedicated Pixel Boss HP Bar (hidden until Boss spawns!)
+	var k_row := HBoxContainer.new()
+	k_row.alignment = BoxContainer.ALIGNMENT_END
+	k_row.add_theme_constant_override("separation", 4)
+	var ico_sk := BunnyUI.make_v4_icon("skull", 18.0)
+	ico_sk.custom_minimum_size = Vector2(18, 18)
+	k_row.add_child(ico_sk)
+	_lbl_kills = BunnyUI.make_label("击破 0", 15, Color("#fffbef"), HORIZONTAL_ALIGNMENT_RIGHT, 2, BunnyUI.INK)
+	k_row.add_child(_lbl_kills)
+	right.add_child(k_row)
+
+	# Dedicated V4 Dark-Wood Boss HP Bar (hidden until Boss spawns!)
 	_boss_bar_panel = PanelContainer.new()
-	_boss_bar_panel.position = Vector2(12, 100)
+	_boss_bar_panel.position = Vector2(10, 98)
 	_boss_bar_panel.size = Vector2(398, 58)
 	_boss_bar_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_boss_bar_panel.add_theme_stylebox_override("panel", BunnyUI.make_parchment_panel(12, true))
+	_boss_bar_panel.add_theme_stylebox_override("panel", BunnyUI.make_hud_panel())
 	_boss_bar_panel.visible = false
 	_hud_layer.add_child(_boss_bar_panel)
 
@@ -330,35 +417,35 @@ func _build_hud() -> void:
 	var bhead := HBoxContainer.new()
 	bhead.alignment = BoxContainer.ALIGNMENT_CENTER
 	bhead.add_theme_constant_override("separation", 6)
-	var ico_crown := BunnyUI.make_pixel_icon(7, 18.0)
+	var ico_crown := BunnyUI.make_v4_icon("crown", 18.0)
 	ico_crown.custom_minimum_size = Vector2(18, 18)
 	bhead.add_child(ico_crown)
-	_boss_title_lbl = BunnyUI.make_label("★ %s ★" % String(biome["boss_name"]), 14, Color("#a82424"), HORIZONTAL_ALIGNMENT_CENTER)
+	_boss_title_lbl = BunnyUI.make_label("★ %s ★" % String(biome["boss_name"]), 14, Color("#ffe88a"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
 	bhead.add_child(_boss_title_lbl)
 	bvb.add_child(bhead)
 
-	_boss_bar = BunnyUI.make_progress_bar(Color("#e84148"))
+	_boss_bar = BunnyUI.make_progress_bar(Color("#e83845"))
 	_boss_bar.value = 100.0
-	_boss_bar.custom_minimum_size = Vector2(360, 16)
+	_boss_bar.custom_minimum_size = Vector2(360, 14)
 	bvb.add_child(_boss_bar)
 
 	# Pixel Alert Banner
-	_lbl_banner = BunnyUI.make_label("", 15, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_lbl_banner.position = Vector2(16, 164)
-	_lbl_banner.size = Vector2(394, 42)
+	_lbl_banner = BunnyUI.make_label("", 15, Color("#ffe88a"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
+	_lbl_banner.position = Vector2(12, 162)
+	_lbl_banner.size = Vector2(394, 40)
 	_lbl_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lbl_banner.add_theme_stylebox_override("normal", BunnyUI.make_9slice(BunnyUI.P_PARCHMENT_GOLD, 15.0, 10.0, 10.0, 4.0, 6.0))
+	_lbl_banner.add_theme_stylebox_override("normal", BunnyUI.make_hud_panel())
 	_lbl_banner.visible = false
 	_hud_layer.add_child(_lbl_banner)
 
-	# Bottom compact pixel wood tip strip
+	# Bottom compact V4 pixel wood tip strip
 	var bot := PanelContainer.new()
 	bot.position = Vector2(0, VIEW_H - 36)
 	bot.size = Vector2(VIEW_W, 36)
 	bot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bot.add_theme_stylebox_override("panel", BunnyUI.make_wood_panel(0))
 	_hud_layer.add_child(bot)
-	var tip := BunnyUI.make_label("拖动像素轮盘 / WASD 走位探索 · 踩风环加速 · 迎战大王", 12, Color("#fff6de"), HORIZONTAL_ALIGNMENT_CENTER)
+	var tip := BunnyUI.make_label("拖动像素轮盘 / WASD 走位探索 · 踩风环加速 · 迎战大王", 12, Color("#fff6de"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
 	bot.add_child(tip)
 
 	# Pure Pixel 9-Slice Summary Overlay
@@ -502,9 +589,9 @@ func start_run() -> void:
 		atlas.atlas = _heroes_anim_tex
 		atlas.region = Rect2(h_idx * 128, 0, 128, 128)
 		sp.texture = atlas
-		sp.scale = Vector2(0.50, 0.50)
-		sp.z_index = 12
-		add_child(sp)
+		sp.scale = Vector2(1.0, 1.0)
+		sp.offset = Vector2(0.0, -54.0)
+		_world_ysort.add_child(sp)
 
 		var wsp := Sprite2D.new()
 		wsp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -746,7 +833,7 @@ func _process(dt: float) -> void:
 		var m := _squad[i]
 		var target_m := _player_pos
 		if cnt > 1:
-			var orbit_r := 38.0 if cnt <= 3 else 48.0
+			var orbit_r := 54.0 if cnt <= 3 else 68.0
 			var ang := _elapsed * 1.45 + (float(i) * TAU / float(cnt))
 			target_m = _player_pos + Vector2(cos(ang) * orbit_r, sin(ang) * orbit_r * 0.78)
 
@@ -777,7 +864,7 @@ func _process(dt: float) -> void:
 			if float(m["dust_cd"]) <= 0.0:
 				m["dust_cd"] = 0.135
 				_dust_puffs.append({
-					"pos": Vector2(m["pos"]) + Vector2(-vel.normalized().x * 10.0, 22.0),
+					"pos": Vector2(m["pos"]) + Vector2(-vel.normalized().x * 10.0, 38.0),
 					"vel": Vector2(randf_range(-16.0, 16.0), randf_range(-24.0, -8.0)),
 					"life": 0.28,
 					"max_life": 0.28,
@@ -815,64 +902,15 @@ func _process(dt: float) -> void:
 			})
 
 		var sp := m["sprite"] as Sprite2D
-		var lean := clampf(vel.x * 0.00045, -0.11, 0.11)
-		sp.position = Vector2(m["pos"]) + Vector2(0.0, -float(m["bounce"]) * 5.0)
-		var sc := 0.50 * (1.0 + float(m["bounce"]) * 0.16)
-		sp.scale = Vector2(sc * f_mag * f_sign, sc * (1.0 + float(m["bounce"]) * 0.06))
+		var lean := clampf(vel.x * 0.00040, -0.09, 0.09)
+		sp.position = Vector2(roundf(Vector2(m["pos"]).x), roundf(Vector2(m["pos"]).y - float(m["bounce"]) * 6.0))
+		var sc := 1.0 * (1.0 + float(m["bounce"]) * 0.08)
+		sp.scale = Vector2(sc * f_mag * f_sign, sc)
 		sp.rotation = lean
 
-		# 60fps Soul Knight Prequel Independent Weapon Swing!
+		# Route A 128x128 heroes carry sculpted 2.5D weapons & Row 5 strike smears directly!
 		var wsp := m["weapon"] as Sprite2D
-		var sp_prog := float(m["swing_p"])
-		if sp_prog < 1.0:
-			sp_prog = minf(1.0, sp_prog + dt / 0.28)
-			m["swing_p"] = sp_prog
-			var base_a := float(m["swing_ang"])
-			var sdir := float(m["swing_dir"])
-			var hid := String(m["id"])
-			var w_rot := base_a
-			var w_dist := 28.0
-			var w_alpha := 0.94
-			var w_sc := 0.56
-
-			if hid == "bunny_knight" or hid == "cat_rogue":
-				if sp_prog < 0.20:
-					var k := sp_prog / 0.20
-					w_rot = base_a - sdir * lerpf(0.5, 1.35, k)
-					w_dist = lerpf(24.0, 20.0, k)
-				elif sp_prog < 0.58:
-					var k := (sp_prog - 0.20) / 0.38
-					var ease_out := 1.0 - pow(1.0 - k, 3.0)
-					w_rot = base_a + sdir * lerpf(-1.35, 1.40, ease_out)
-					w_dist = lerpf(28.0, 38.0, sin(k * PI))
-					w_sc = 0.66
-				else:
-					var k := (sp_prog - 0.58) / 0.42
-					w_rot = base_a + sdir * lerpf(1.40, 1.15, k)
-					w_dist = lerpf(32.0, 24.0, k)
-					w_alpha = (1.0 - k) * 0.9
-			else:
-				if sp_prog < 0.24:
-					var k := sp_prog / 0.24
-					w_dist = lerpf(26.0, 18.0, k)
-					w_rot = base_a - sdir * 0.25 * k
-				elif sp_prog < 0.60:
-					var k := (sp_prog - 0.24) / 0.36
-					w_dist = lerpf(18.0, 36.0, 1.0 - pow(1.0 - k, 3.0))
-					w_rot = base_a + sdir * (0.18 if hid != "red_panda" else 0.75 * k)
-					w_sc = 0.64
-				else:
-					var k := (sp_prog - 0.60) / 0.40
-					w_dist = lerpf(36.0, 26.0, k)
-					w_alpha = (1.0 - k) * 0.9
-
-			wsp.visible = w_alpha > 0.02
-			wsp.position = Vector2(m["pos"]) + Vector2.from_angle(w_rot) * w_dist
-			wsp.rotation = w_rot
-			wsp.scale = Vector2(w_sc, w_sc * (1.0 if cos(w_rot) >= 0.0 else -1.0))
-			wsp.modulate = Color(1.0, 1.0, 1.0, w_alpha)
-		else:
-			wsp.visible = false
+		wsp.visible = false
 
 	# Opening Starfall Talent around player!
 	var sf_count := int(_stats["starfall_count"])
@@ -967,9 +1005,10 @@ func _process(dt: float) -> void:
 	_lbl_gold.text = "+%d 金币" % _gold_earned
 	_lbl_crystal.text = "+%d 魔晶" % _crystals_earned
 	_lbl_timer.text = "%.1fs" % remaining
-	_lbl_timer.add_theme_color_override("font_color", Color("#d94141") if remaining <= 5.0 else BunnyUI.INK)
+	_lbl_timer.add_theme_color_override("font_color", Color("#ff6670") if remaining <= 5.0 else Color("#fffbef"))
 	_timer_bar.value = (remaining / maxf(1.0, _duration)) * 100.0
 	_lbl_kills.text = ("%d 连击!" % _combo) if _combo >= 3 else ("击破 %d" % _kills)
+	_lbl_kills.add_theme_color_override("font_color", Color("#ffe066") if _combo >= 3 else Color("#fffbef"))
 
 	if _elapsed >= _duration:
 		_finish_run()
@@ -997,7 +1036,7 @@ func _spawn_enemy_around_player(type_id: String) -> BattleEnemy:
 	sp.y = clampf(sp.y, WORLD_RECT.position.y + 50.0, WORLD_RECT.end.y - 50.0)
 	e.position = sp
 	e.died.connect(_on_enemy_died)
-	add_child(e)
+	_world_ysort.add_child(e)
 	_enemies.append(e)
 	return e
 
@@ -1014,7 +1053,7 @@ func _spawn_boss() -> void:
 	b.position = bp
 	b.died.connect(_on_enemy_died)
 	b.boss_slammed.connect(_on_boss_slammed)
-	add_child(b)
+	_world_ysort.add_child(b)
 	_enemies.append(b)
 	_boss_ref = b
 	_shake_trauma = 0.55
@@ -1501,6 +1540,23 @@ func _step_enemies(dt: float) -> void:
 			continue
 		e.step_enemy(dt, _player_pos, WORLD_RECT, _obstacles)
 
+	# Lightweight pairwise soft separation so 128x128 monsters read crisply in swarms!
+	var cnt := _enemies.size()
+	for i in range(cnt):
+		var a := _enemies[i]
+		for j in range(i + 1, cnt):
+			var b := _enemies[j]
+			var diff := b.position - a.position
+			var min_d := (a.radius + b.radius) * 0.85
+			var d2 := diff.length_squared()
+			if d2 > 0.01 and d2 < min_d * min_d:
+				var d := sqrt(d2)
+				var push := (diff / d) * ((min_d - d) * 0.35)
+				if not a.is_boss:
+					a.position -= push
+				if not b.is_boss:
+					b.position += push
+
 func _step_orbs(dt: float) -> void:
 	var mag_r := float(_stats["magnet_radius"])
 	var pull_sp := float(_stats["magnet_pull_speed"])
@@ -1594,104 +1650,86 @@ func _draw_pixel_ring(target: CanvasItem, center: Vector2, rad: float, fill_col:
 				target.draw_rect(Rect2(cx + hw - step, y, step, step), rim_col)
 
 # ==============================================================================
-# WORLD-SPACE RENDERING (1440 x 1440 3-BIOME PIXEL TILEMAP + GPU PIXELFX)
+# WORLD-SPACE RENDERING (V4 LUSH PURE-CODE BIOME TILEMAP + GROUNDED SHADOWS)
 # ==============================================================================
 func _draw() -> void:
 	var biome: Dictionary = STAGE_BIOMES[_biome_idx]
-	var tile_row_y := float(_biome_idx) * 64.0
-	draw_rect(Rect2(-144, -144, WORLD_W + 288, WORLD_H + 288), Color(biome["outer_col"]))
+	var c_rune: Color = biome["rune_col"]
 
-	# 1. Full 48x48 Pixel-Art Tilemap culled to camera viewport (16x16 @ 3x Integer Pixel Scale!)
+	draw_rect(Rect2(-240, -240, WORLD_W + 480, WORLD_H + 480), _v4_outer_color)
+
 	var cam_tl := _camera.position - Vector2(VIEW_W * 0.5 + 96.0, VIEW_H * 0.5 + 96.0)
 	var cam_br := _camera.position + Vector2(VIEW_W * 0.5 + 96.0, VIEW_H * 0.5 + 96.0)
-	var tile := 48
-	var tx0 := maxi(-96, int(floor(cam_tl.x / tile)) * tile)
-	var ty0 := maxi(-96, int(floor(cam_tl.y / tile)) * tile)
-	var tx1 := mini(int(WORLD_W) + 96, int(ceil(cam_br.x / tile)) * tile)
-	var ty1 := mini(int(WORLD_H) + 96, int(ceil(cam_br.y / tile)) * tile)
 
-	for ty in range(ty0, ty1, tile):
-		var gy := ty / tile
-		for tx in range(tx0, tx1, tile):
-			var gx := tx / tile
-			var tile_col := 0
-			# Outside playable fence -> Deep Forest/Citadel Border Tile (Col 7)
-			if tx < int(WORLD_RECT.position.x) or tx >= int(WORLD_RECT.end.x) or ty < int(WORLD_RECT.position.y) or ty >= int(WORLD_RECT.end.y):
-				tile_col = 7
-			else:
-				var in_center_x := (gx == 14 or gx == 15)
-				var in_center_y := (gy == 14 or gy == 15)
-				# Central Ornate Flagstone Plaza (6x6 stepped tiles with 2x2 golden/crystal/royal rune heart!)
-				if gx >= 12 and gx <= 17 and gy >= 12 and gy <= 17 and not ((gx == 12 or gx == 17) and (gy == 12 or gy == 17)):
-					if in_center_x and in_center_y:
-						tile_col = 6  # Inlaid Sacred Rune Center
-					elif gx == 12 or gx == 17 or gy == 12 or gy == 17:
-						tile_col = 4  # Carved Curb Border
-					else:
-						tile_col = 5  # Ornate Plaza Flagstone
-				# Stepped Cobblestone Brick Crossroads (2 tiles wide = 96px!)
-				elif in_center_x or in_center_y:
-					tile_col = 3
-				else:
-					# Rich varied pixel turf (Cols 0, 1, 2)
-					var h := (gx * 19 + gy * 31 + gx * gy * 7) & 15
-					if h < 9:
-						tile_col = 0
-					elif h < 13:
-						tile_col = 1
-					else:
-						tile_col = 2
-			var src := Rect2(float(tile_col) * 64.0, tile_row_y, 64.0, 64.0)
-			draw_texture_rect_region(_tiles_tex, Rect2(float(tx), float(ty), float(tile), float(tile)), src)
+	# 1. Frustum-culled V4 32x32 Biome Tilemap (ground + stone plaza overlay)
+	if _v4_tiles_tex != null and not _v4_ground_grid.is_empty():
+		var rows := _v4_ground_grid.size()
+		var cols := (_v4_ground_grid[0] as Array).size()
+		var c0 := maxi(0, int(floor(cam_tl.x / 32.0)))
+		var r0 := maxi(0, int(floor(cam_tl.y / 32.0)))
+		var c1 := mini(cols - 1, int(ceil(cam_br.x / 32.0)))
+		var r1 := mini(rows - 1, int(ceil(cam_br.y / 32.0)))
+		for r in range(r0, r1 + 1):
+			var grow: Array = _v4_ground_grid[r]
+			var orow: Array = _v4_overlay_grid[r] if r < _v4_overlay_grid.size() else []
+			var dy := float(r * 32)
+			for c in range(c0, c1 + 1):
+				var dx := float(c * 32)
+				var dst := Rect2(dx, dy, 32.0, 32.0)
+				var g_idx := int(grow[c])
+				if g_idx >= 0:
+					var sx := float((g_idx % _v4_tile_cols) * 32)
+					var sy := float((g_idx / _v4_tile_cols) * 32)
+					draw_texture_rect_region(_v4_tiles_tex, dst, Rect2(sx, sy, 32.0, 32.0))
+				if c < orow.size():
+					var o_idx := int(orow[c])
+					if o_idx >= 0:
+						var osx := float((o_idx % _v4_tile_cols) * 32)
+						var osy := float((o_idx / _v4_tile_cols) * 32)
+						draw_texture_rect_region(_v4_tiles_tex, dst, Rect2(osx, osy, 32.0, 32.0))
 
-	# 2. Cozy Pixel Wooden Perimeter Fence along all 4 map borders!
-	draw_rect(WORLD_RECT, BunnyUI.INK, false, 12.0)
-	draw_rect(WORLD_RECT.grow(-3.0), Color("#b5733c"), false, 6.0)
-	var fence_src := Rect2(2.0 * 64.0, 0.0, 64.0, 64.0)
-	for fx in range(int(WORLD_RECT.position.x), int(WORLD_RECT.end.x) + 1, 96):
-		for fy in [WORLD_RECT.position.y, WORLD_RECT.end.y]:
-			if fx >= cam_tl.x and fx <= cam_br.x and fy >= cam_tl.y and fy <= cam_br.y:
-				draw_texture_rect_region(_env_tex, Rect2(fx - 24.0, fy - 24.0, 48.0, 48.0), fence_src)
-	for fy in range(int(WORLD_RECT.position.y) + 96, int(WORLD_RECT.end.y), 96):
-		for fx in [WORLD_RECT.position.x, WORLD_RECT.end.x]:
-			if fx >= cam_tl.x and fx <= cam_br.x and fy >= cam_tl.y and fy <= cam_br.y:
-				draw_texture_rect_region(_env_tex, Rect2(fx - 24.0, fy - 24.0, 48.0, 48.0), fence_src)
+		# 2. Frustum-culled Ground Decals (grass blades, wildflowers, pebbles)
+		for dec in _v4_decals:
+			var dx := float(dec["x"])
+			var dy := float(dec["y"])
+			if dx < cam_tl.x or dx > cam_br.x or dy < cam_tl.y or dy > cam_br.y:
+				continue
+			var key := String(dec["s"])
+			if not _v4_tiles_decals.has(key):
+				continue
+			var dr: Array = _v4_tiles_decals[key]
+			var dw := float(dr[2])
+			var dh := float(dr[3])
+			draw_texture_rect_region(
+				_v4_tiles_tex,
+				Rect2(roundf(dx - dw * 0.5), roundf(dy - dh * 0.5), dw, dh),
+				Rect2(float(dr[0]), float(dr[1]), dw, dh)
+			)
 
-	# 3. Breeze Speed Ring Pads (pulsing mint-gold pixel floral runes!)
-	var pad_src := Rect2(6.0 * 64.0, 0.0, 64.0, 64.0)
+	# 3. Ground-Layer V4 Props (plaza center rune medallion & breeze pad rune stones)
+	if _v4_props_tex != null:
+		for gp in _v4_ground_props:
+			var d: Rect2 = gp["dst"]
+			if d.end.x < cam_tl.x or d.position.x > cam_br.x or d.end.y < cam_tl.y or d.position.y > cam_br.y:
+				continue
+			draw_texture_rect_region(_v4_props_tex, d, gp["src"])
+
+		# 4. Grounded Prop Contact Shadows (drawn BEFORE all Y-sorted props/heroes/monsters!)
+		for sh in _v4_prop_shadows:
+			var sd: Rect2 = sh["dst"]
+			if sd.end.x < cam_tl.x or sd.position.x > cam_br.x or sd.end.y < cam_tl.y or sd.position.y > cam_br.y:
+				continue
+			draw_texture_rect_region(_v4_props_tex, sd, sh["src"])
+
+	# 5. Pulsing Breeze Speed Pad Energy Rings!
 	for bp in _breeze_pads:
 		var p: Vector2 = bp["pos"]
+		if p.x < cam_tl.x - 60.0 or p.x > cam_br.x + 60.0 or p.y < cam_tl.y - 60.0 or p.y > cam_br.y + 60.0:
+			continue
 		var ready_p := float(bp["cd"]) <= 0.0
-		var sc := (1.05 + sin(_elapsed * 5.0) * 0.06) if ready_p else 0.88
-		var tint := Color.WHITE if ready_p else Color(1.0, 1.0, 1.0, 0.35)
-		draw_set_transform(p, _elapsed * (1.2 if ready_p else 0.2), Vector2(sc, sc))
-		draw_texture_rect_region(_env_tex, Rect2(-32.0, -32.0, 64.0, 64.0), pad_src, tint)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# 4. Interactive Swaying Pixel Grass & Wildflower Tufts!
-	for g in _grass_tufts:
-		var gp: Vector2 = g["pos"]
-		if gp.x < cam_tl.x or gp.x > cam_br.x or gp.y < cam_tl.y or gp.y > cam_br.y:
-			continue
-		var wind := sin(_elapsed * 2.4 + float(g["phase"])) * 0.09
-		var rot := wind + float(g["bend"])
-		var sc := float(g["scale"])
-		var gsrc := Rect2(float(g["env_idx"]) * 64.0, 0.0, 64.0, 64.0)
-		draw_set_transform(gp, rot, Vector2(sc, sc))
-		draw_texture_rect_region(_env_tex, Rect2(-32.0, -54.0, 64.0, 64.0), gsrc)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# 5. Solid Woodland Landmarks (Oak Trees, Berry Bushes, Mossy Rocks with stepped pixel shadows!)
-	for obs in _obstacles:
-		var op: Vector2 = obs["pos"]
-		if op.x < cam_tl.x - 60.0 or op.x > cam_br.x + 60.0 or op.y < cam_tl.y - 60.0 or op.y > cam_br.y + 60.0:
-			continue
-		var r := float(obs["radius"])
-		_draw_pixel_shadow(op.x, op.y + 15.0, r * 2.6, Color(0.12, 0.22, 0.12, 0.38))
-		var sc := float(obs["scale"])
-		var osrc := Rect2(float(obs["env_idx"]) * 64.0, 0.0, 64.0, 64.0)
-		var sz := 64.0 * sc
-		draw_texture_rect_region(_env_tex, Rect2(_snap3(op.x - sz * 0.5), _snap3(op.y - sz * 0.68), sz, sz), osrc)
+		if ready_p:
+			var pr := 30.0 + sin(_elapsed * 5.0) * 3.0
+			_draw_pixel_ring(self, p, pr, Color(c_rune.r, c_rune.g, c_rune.b, 0.12), Color(c_rune.r, c_rune.g, c_rune.b, 0.72), 4.0)
 
 	# 6. Red Panda Awakening: Bubbling Pixel Lava Pools (stepped pixel zones!)
 	for lp in _lava_pools:
@@ -1708,20 +1746,20 @@ func _draw() -> void:
 			var bp := lpos + Vector2.from_angle(ba) * br
 			draw_rect(Rect2(_snap3(bp.x), _snap3(bp.y), 6.0, 6.0), Color(1.0, 0.94, 0.55, 0.88 * la))
 
-	# 7. Crisp Stepped Pixel Magnet Ring around player squad!
+	# 7. Subtle Stepped Pixel Magnet Ring around player squad!
 	var mag_r := float(_stats.get("magnet_radius", 96.0))
-	var ring_col := Color(1.0, 0.86, 0.34, 0.82) if _radiant_haste_t > 0.0 else (Color(0.55, 0.98, 0.85, 0.68) if _speed_boost_t > 0.0 else Color(1.0, 0.97, 0.80, 0.42))
+	var ring_col := Color(1.0, 0.86, 0.34, 0.76) if _radiant_haste_t > 0.0 else (Color(0.55, 0.98, 0.85, 0.62) if _speed_boost_t > 0.0 else Color(1.0, 0.98, 0.84, 0.34))
 	var segs := 24
 	for si in range(segs):
 		var a := float(si) * (TAU / float(segs)) + _elapsed * 0.5
 		var pt := _player_pos + Vector2.from_angle(a) * mag_r
-		draw_rect(Rect2(_snap3(pt.x) - 3.0, _snap3(pt.y) - 3.0, 6.0, 6.0), ring_col)
+		draw_rect(Rect2(roundf(pt.x) - 2.0, roundf(pt.y) - 2.0, 4.0, 4.0), ring_col)
 
-	# 8. Hero Stepped Pixel Ground Shadows & Footstep Dust Puffs
+	# 8. Hero Stepped Pixel Ground Shadows (aligned to exact foot baseline mp.y!) & Dust Puffs
 	for m in _squad:
 		var mp: Vector2 = m["pos"]
 		var sh_sc := 1.0 - float(m["bounce"]) * 0.18
-		_draw_pixel_shadow(mp.x, mp.y + 24.0, 42.0 * sh_sc, Color(0.14, 0.24, 0.12, 0.38))
+		_draw_pixel_shadow(mp.x, mp.y - 1.0, 54.0 * sh_sc, Color(0.10, 0.12, 0.11, 0.40))
 
 	for d in _dust_puffs:
 		var a := clampf(float(d["life"]) / float(d["max_life"]), 0.0, 1.0)
@@ -1731,13 +1769,13 @@ func _draw() -> void:
 		draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src, Color(1.0, 1.0, 1.0, a * 0.82))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# 9. Pixel Afterimages & Cat Rogue Shadow Clones
+	# 9. Exact 1.0x Pixel Afterimages & Cat Rogue Shadow Clones (foot-offset aligned!)
 	for ai in _afterimages:
-		var a := clampf(float(ai["life"]) / float(ai["max_life"]), 0.0, 1.0) * 0.45
+		var a := clampf(float(ai["life"]) / float(ai["max_life"]), 0.0, 1.0) * 0.42
 		var col: Color = ai["color"]
 		var src := Rect2(int(ai["idx"]) * 128, int(ai["row"]) * 128, 128, 128)
-		var sx := -0.50 if bool(ai["flip_x"]) else 0.50
-		draw_set_transform(Vector2(ai["pos"]), 0.0, Vector2(sx, 0.50))
+		var sx := -1.0 if bool(ai["flip_x"]) else 1.0
+		draw_set_transform(Vector2(ai["pos"]) + Vector2(0.0, -54.0), 0.0, Vector2(sx, 1.0))
 		draw_texture_rect_region(_heroes_anim_tex, Rect2(-64.0, -64.0, 128.0, 128.0), src, Color(col.r, col.g, col.b, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -1745,11 +1783,11 @@ func _draw() -> void:
 		var ca := clampf(float(cl["life"]) / maxf(0.01, float(cl["max_life"])), 0.0, 1.0)
 		var cpos: Vector2 = cl["pos"]
 		var tpos: Vector2 = cl["target_pos"]
-		draw_line(cpos, tpos, Color(0.76, 0.52, 1.0, ca * 0.85), 6.0)
-		draw_line(cpos, tpos, Color(1.0, 0.94, 1.0, ca * 0.90), 3.0)
+		draw_line(cpos + Vector2(0.0, -36.0), tpos + Vector2(0.0, -36.0), Color(0.76, 0.52, 1.0, ca * 0.85), 6.0)
+		draw_line(cpos + Vector2(0.0, -36.0), tpos + Vector2(0.0, -36.0), Color(1.0, 0.94, 1.0, ca * 0.90), 3.0)
 		var csrc := Rect2(4.0 * 128.0, 5.0 * 128.0, 128.0, 128.0)
-		var csx := -0.50 if bool(cl["flip_x"]) else 0.50
-		draw_set_transform(cpos, 0.0, Vector2(csx, 0.50))
+		var csx := -1.0 if bool(cl["flip_x"]) else 1.0
+		draw_set_transform(cpos + Vector2(0.0, -54.0), 0.0, Vector2(csx, 1.0))
 		draw_texture_rect_region(_heroes_anim_tex, Rect2(-64.0, -64.0, 128.0, 128.0), csrc, Color(0.74, 0.48, 1.0, ca * 0.85))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

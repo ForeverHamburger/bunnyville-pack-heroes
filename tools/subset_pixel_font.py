@@ -6,8 +6,8 @@ SRC = "/home/antigravity/PixelPackGodot/tools/fusion_pixel_12px_full.otf"
 OUT = "/home/antigravity/PixelPackGodot/assets/fonts/pixel_zh.otf"
 
 chars = set()
-for p in glob.glob("/home/antigravity/PixelPackGodot/**/*.gd", recursive=True):
-    if "/addons/" in p or "/tools/" in p:
+for p in [q for ext in ("gd", "tscn", "tres", "json", "cfg") for q in glob.glob(f"/home/antigravity/PixelPackGodot/**/*.{ext}", recursive=True)]:
+    if "/addons/" in p or "/tools/" in p or "/build/" in p or "/.godot/" in p:
         continue
     with open(p, "r", encoding="utf-8", errors="ignore") as f:
         chars.update(f.read())

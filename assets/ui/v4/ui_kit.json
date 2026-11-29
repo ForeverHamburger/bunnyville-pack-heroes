@@ -1,0 +1,1133 @@
+{
+ "atlas": "ui_kit_atlas.png",
+ "pixel_scale": 1,
+ "stretch": "AXIS_STRETCH_MODE_STRETCH",
+ "items": {
+  "panel_parchment": {
+   "file": "panel_parchment.png",
+   "region": [
+    168,
+    0,
+    36,
+    40
+   ],
+   "texture_margin": {
+    "left": 11,
+    "top": 11,
+    "right": 11,
+    "bottom": 13
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 10,
+    "right": 12,
+    "bottom": 12
+   },
+   "note": "main content panel (stage info, dialogs)"
+  },
+  "panel_wood": {
+   "file": "panel_wood.png",
+   "region": [
+    206,
+    0,
+    36,
+    40
+   ],
+   "texture_margin": {
+    "left": 11,
+    "top": 11,
+    "right": 11,
+    "bottom": 13
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 10,
+    "right": 12,
+    "bottom": 12
+   },
+   "note": "dark wood plate (bottom nav, HUD sub-panels)"
+  },
+  "panel_hud": {
+   "file": "panel_hud.png",
+   "region": [
+    0,
+    58,
+    36,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 9,
+    "right": 9,
+    "bottom": 11
+   },
+   "content_margin": {
+    "left": 10,
+    "top": 7,
+    "right": 10,
+    "bottom": 9
+   },
+   "note": "top HUD bar (home + battle)"
+  },
+  "inset_well": {
+   "file": "inset_well.png",
+   "region": [
+    18,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 4,
+    "right": 6,
+    "bottom": 4
+   },
+   "note": "carved well inside parchment panels"
+  },
+  "inset_dark": {
+   "file": "inset_dark.png",
+   "region": [
+    36,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 4,
+    "right": 6,
+    "bottom": 4
+   },
+   "note": "dark recessed well on wood/HUD"
+  },
+  "pill": {
+   "file": "pill.png",
+   "region": [
+    102,
+    172,
+    24,
+    24
+   ],
+   "texture_margin": {
+    "left": 11,
+    "top": 10,
+    "right": 11,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 4,
+    "right": 12,
+    "bottom": 6
+   },
+   "note": "parchment capsule (chapter header, info pills)"
+  },
+  "pill_dark": {
+   "file": "pill_dark.png",
+   "region": [
+    154,
+    172,
+    24,
+    22
+   ],
+   "texture_margin": {
+    "left": 11,
+    "top": 10,
+    "right": 11,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 8,
+    "top": 3,
+    "right": 10,
+    "bottom": 3
+   },
+   "note": "dark currency counter capsule on HUD"
+  },
+  "tag_green": {
+   "file": "tag_green.png",
+   "region": [
+    54,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 2,
+    "right": 6,
+    "bottom": 2
+   },
+   "note": "small label chip"
+  },
+  "tag_blue": {
+   "file": "tag_blue.png",
+   "region": [
+    72,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 2,
+    "right": 6,
+    "bottom": 2
+   },
+   "note": "small label chip"
+  },
+  "tag_pink": {
+   "file": "tag_pink.png",
+   "region": [
+    90,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 2,
+    "right": 6,
+    "bottom": 2
+   },
+   "note": "small label chip"
+  },
+  "tag_gold": {
+   "file": "tag_gold.png",
+   "region": [
+    108,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 2,
+    "right": 6,
+    "bottom": 2
+   },
+   "note": "small label chip"
+  },
+  "tag_red": {
+   "file": "tag_red.png",
+   "region": [
+    126,
+    210,
+    16,
+    16
+   ],
+   "texture_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 2,
+    "right": 6,
+    "bottom": 2
+   },
+   "note": "small label chip"
+  },
+  "tab_active": {
+   "file": "tab_active.png",
+   "region": [
+    38,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 8,
+    "top": 6,
+    "right": 8,
+    "bottom": 9
+   },
+   "note": "bottom nav selected tab"
+  },
+  "tab_idle": {
+   "file": "tab_idle.png",
+   "region": [
+    72,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+   },
+   "content_margin": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 7
+   },
+   "note": "bottom nav idle tab (recessed, 2px lower)"
+  },
+  "progress_bg": {
+   "file": "progress_bg.png",
+   "region": [
+    144,
+    210,
+    16,
+    12
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 2,
+    "top": 2,
+    "right": 2,
+    "bottom": 2
+   },
+   "note": "bar trough (ProgressBar 'background')"
+  },
+  "progress_fill_hp": {
+   "file": "progress_fill_hp.png",
+   "region": [
+    162,
+    210,
+    16,
+    12
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_boss": {
+   "file": "progress_fill_boss.png",
+   "region": [
+    180,
+    210,
+    16,
+    12
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_time": {
+   "file": "progress_fill_time.png",
+   "region": [
+    198,
+    210,
+    16,
+    12
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_xp": {
+   "file": "progress_fill_xp.png",
+   "region": [
+    216,
+    210,
+    16,
+    12
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_bg_lg": {
+   "file": "progress_bg_lg.png",
+   "region": [
+    180,
+    172,
+    16,
+    18
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 2,
+    "top": 2,
+    "right": 2,
+    "bottom": 2
+   },
+   "note": "bar trough (ProgressBar 'background')"
+  },
+  "progress_fill_hp_lg": {
+   "file": "progress_fill_hp_lg.png",
+   "region": [
+    198,
+    172,
+    16,
+    18
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_boss_lg": {
+   "file": "progress_fill_boss_lg.png",
+   "region": [
+    216,
+    172,
+    16,
+    18
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_time_lg": {
+   "file": "progress_fill_time_lg.png",
+   "region": [
+    234,
+    172,
+    16,
+    18
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "progress_fill_xp_lg": {
+   "file": "progress_fill_xp_lg.png",
+   "region": [
+    0,
+    210,
+    16,
+    18
+   ],
+   "texture_margin": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "content_margin": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "note": "bar fill (same height as trough, 2px transparent pad)"
+  },
+  "btn_green_normal": {
+   "file": "btn_green_normal.png",
+   "region": [
+    106,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button normal; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_green_hover": {
+   "file": "btn_green_hover.png",
+   "region": [
+    140,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button hover; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_green_pressed": {
+   "file": "btn_green_pressed.png",
+   "region": [
+    174,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 8,
+    "right": 12,
+    "bottom": 9
+   },
+   "note": "button pressed; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_green_disabled": {
+   "file": "btn_green_disabled.png",
+   "region": [
+    208,
+    58,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button disabled; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_gold_normal": {
+   "file": "btn_gold_normal.png",
+   "region": [
+    0,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button normal; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_gold_hover": {
+   "file": "btn_gold_hover.png",
+   "region": [
+    34,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button hover; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_gold_pressed": {
+   "file": "btn_gold_pressed.png",
+   "region": [
+    68,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 8,
+    "right": 12,
+    "bottom": 9
+   },
+   "note": "button pressed; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_gold_disabled": {
+   "file": "btn_gold_disabled.png",
+   "region": [
+    102,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button disabled; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_pink_normal": {
+   "file": "btn_pink_normal.png",
+   "region": [
+    136,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button normal; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_pink_hover": {
+   "file": "btn_pink_hover.png",
+   "region": [
+    170,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button hover; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_pink_pressed": {
+   "file": "btn_pink_pressed.png",
+   "region": [
+    204,
+    96,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 8,
+    "right": 12,
+    "bottom": 9
+   },
+   "note": "button pressed; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_pink_disabled": {
+   "file": "btn_pink_disabled.png",
+   "region": [
+    0,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button disabled; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_blue_normal": {
+   "file": "btn_blue_normal.png",
+   "region": [
+    34,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button normal; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_blue_hover": {
+   "file": "btn_blue_hover.png",
+   "region": [
+    68,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button hover; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_blue_pressed": {
+   "file": "btn_blue_pressed.png",
+   "region": [
+    102,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 8,
+    "right": 12,
+    "bottom": 9
+   },
+   "note": "button pressed; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_blue_disabled": {
+   "file": "btn_blue_disabled.png",
+   "region": [
+    136,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button disabled; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_red_normal": {
+   "file": "btn_red_normal.png",
+   "region": [
+    170,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button normal; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_red_hover": {
+   "file": "btn_red_hover.png",
+   "region": [
+    204,
+    134,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button hover; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_red_pressed": {
+   "file": "btn_red_pressed.png",
+   "region": [
+    0,
+    172,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 8,
+    "right": 12,
+    "bottom": 9
+   },
+   "note": "button pressed; pressed = face 2px lower (lip 5->3)"
+  },
+  "btn_red_disabled": {
+   "file": "btn_red_disabled.png",
+   "region": [
+    34,
+    172,
+    32,
+    36
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 12,
+    "right": 9,
+    "bottom": 12
+   },
+   "content_margin": {
+    "left": 12,
+    "top": 6,
+    "right": 12,
+    "bottom": 11
+   },
+   "note": "button disabled; pressed = face 2px lower (lip 5->3)"
+  },
+  "card_common": {
+   "file": "card_common.png",
+   "region": [
+    0,
+    0,
+    40,
+    56
+   ],
+   "texture_margin": {
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "card frame overlay (transparent centre, draw art underneath)"
+  },
+  "card_rare": {
+   "file": "card_rare.png",
+   "region": [
+    42,
+    0,
+    40,
+    56
+   ],
+   "texture_margin": {
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "card frame overlay (transparent centre, draw art underneath)"
+  },
+  "card_epic": {
+   "file": "card_epic.png",
+   "region": [
+    84,
+    0,
+    40,
+    56
+   ],
+   "texture_margin": {
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "card frame overlay (transparent centre, draw art underneath)"
+  },
+  "card_legend": {
+   "file": "card_legend.png",
+   "region": [
+    126,
+    0,
+    40,
+    56
+   ],
+   "texture_margin": {
+    "left": 10,
+    "top": 10,
+    "right": 10,
+    "bottom": 10
+   },
+   "content_margin": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "note": "card frame overlay (transparent centre, draw art underneath)"
+  },
+  "tooltip": {
+   "file": "tooltip.png",
+   "region": [
+    128,
+    172,
+    24,
+    24
+   ],
+   "texture_margin": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+   },
+   "content_margin": {
+    "left": 8,
+    "top": 5,
+    "right": 8,
+    "bottom": 5
+   },
+   "note": "dark tooltip / toast"
+  },
+  "minimap_frame": {
+   "file": "minimap_frame.png",
+   "region": [
+    68,
+    172,
+    32,
+    32
+   ],
+   "texture_margin": {
+    "left": 9,
+    "top": 9,
+    "right": 9,
+    "bottom": 9
+   },
+   "content_margin": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   },
+   "note": "minimap overlay frame (transparent centre)"
+  },
+  "tooltip_arrow": {
+   "file": "tooltip_arrow.png",
+   "region": [
+    234,
+    210,
+    11,
+    7
+   ],
+   "note": "plain sprite (not 9-slice)"
+  }
+ },
+ "alias": {
+  "tag": "tag_green",
+  "progress_fill": "progress_fill_hp"
+ },
+ "fonts": {
+  "file": "tools/fusion_pixel_12px_full.otf",
+  "crisp_sizes": [
+   12,
+   24,
+   36
+  ],
+  "body": 12,
+  "small": 12,
+  "title": 24,
+  "headline": 36
+ }
+}

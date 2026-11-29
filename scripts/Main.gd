@@ -43,14 +43,11 @@ func _process(_delta: float) -> void:
 
 func _make_small_btn(txt: String, bg: Color, hover_bg: Color, col: Color = Color("#fffef8")) -> Button:
 	var b := BunnyUI.make_button(txt, bg, hover_bg, 12, col, true)
-	var pidx := BunnyUI._pick_patch_for_color(bg)
-	var n := BunnyUI.make_9slice(pidx, 12.0, 6.0, 6.0, 3.0, 5.0, Color.WHITE)
-	var h := BunnyUI.make_9slice(pidx, 12.0, 6.0, 6.0, 3.0, 5.0, Color(1.08, 1.08, 1.04, 1.0))
-	var p := BunnyUI.make_9slice(pidx, 12.0, 6.0, 6.0, 5.0, 3.0, Color(0.92, 0.92, 0.92, 1.0))
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", h)
-	b.add_theme_stylebox_override("pressed", p)
-	b.add_theme_stylebox_override("focus", n)
+	var prefix := BunnyUI._color_to_btn_prefix(bg)
+	b.add_theme_stylebox_override("normal", BunnyUI.make_v4_box(prefix + "_normal", Color.WHITE, Vector4(6, 3, 6, 5)))
+	b.add_theme_stylebox_override("hover", BunnyUI.make_v4_box(prefix + "_hover", Color.WHITE, Vector4(6, 3, 6, 5)))
+	b.add_theme_stylebox_override("pressed", BunnyUI.make_v4_box(prefix + "_pressed", Color.WHITE, Vector4(6, 5, 6, 3)))
+	b.add_theme_stylebox_override("focus", BunnyUI.make_v4_box(prefix + "_normal", Color.WHITE, Vector4(6, 3, 6, 5)))
 	return b
 
 func _build_persistent_chrome() -> void:
@@ -59,61 +56,61 @@ func _build_persistent_chrome() -> void:
 	add_child(_ui_layer)
 
 	# ==========================================================================
-	# TOP RESOURCE BAR (y: 6..88) — Pure 9-Slice Pixel Parchment & Gold Rivets
+	# TOP RESOURCE BAR (y: 6..88) — V4 Dark Wood & Gold Rivet HUD
 	# ==========================================================================
 	_top_bar = Panel.new()
 	_top_bar.position = Vector2(10, 6)
 	_top_bar.size = Vector2(520, 82)
 	_top_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_top_bar.add_theme_stylebox_override("panel", BunnyUI.make_parchment_panel(14, true))
+	_top_bar.add_theme_stylebox_override("panel", BunnyUI.make_hud_panel())
 	_ui_layer.add_child(_top_bar)
 
-	# Row 1: Gold & Crystals & Run Count with crisp 24x24 Pixel Icons!
+	# Row 1: Gold & Crystals & Run Count in dark recessed capsules with V4 24x24 Pixel Icons!
 	var gold_pill := Panel.new()
-	gold_pill.position = Vector2(14, 9)
-	gold_pill.size = Vector2(158, 30)
+	gold_pill.position = Vector2(12, 9)
+	gold_pill.size = Vector2(160, 28)
 	gold_pill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gold_pill.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(Color("#fff0c2"), Color("#c98a1c"), 9))
+	gold_pill.add_theme_stylebox_override("panel", BunnyUI.make_dark_pill())
 	_top_bar.add_child(gold_pill)
-	var ico_gold := BunnyUI.make_pixel_icon(0, 22.0)
-	ico_gold.position = Vector2(6, 4)
+	var ico_gold := BunnyUI.make_v4_icon("coin", 24.0)
+	ico_gold.position = Vector2(4, 2)
 	gold_pill.add_child(ico_gold)
-	_lbl_gold = BunnyUI.make_label("50 金币", 14, Color("#6b3f00"))
-	_lbl_gold.position = Vector2(30, 5)
+	_lbl_gold = BunnyUI.make_label("50 金币", 14, Color("#ffe88a"), HORIZONTAL_ALIGNMENT_LEFT, 2, BunnyUI.INK)
+	_lbl_gold.position = Vector2(32, 4)
 	_lbl_gold.size = Vector2(122, 20)
 	gold_pill.add_child(_lbl_gold)
 
 	var crys_pill := Panel.new()
 	crys_pill.position = Vector2(178, 9)
-	crys_pill.size = Vector2(152, 30)
+	crys_pill.size = Vector2(154, 28)
 	crys_pill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	crys_pill.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(Color("#dff3ff"), Color("#3b95d6"), 9))
+	crys_pill.add_theme_stylebox_override("panel", BunnyUI.make_dark_pill())
 	_top_bar.add_child(crys_pill)
-	var ico_crys := BunnyUI.make_pixel_icon(1, 22.0)
-	ico_crys.position = Vector2(6, 4)
+	var ico_crys := BunnyUI.make_v4_icon("crystal", 24.0)
+	ico_crys.position = Vector2(4, 2)
 	crys_pill.add_child(ico_crys)
-	_lbl_crystal = BunnyUI.make_label("5 魔晶", 14, Color("#124c78"))
-	_lbl_crystal.position = Vector2(30, 5)
+	_lbl_crystal = BunnyUI.make_label("5 魔晶", 14, Color("#8ce4ff"), HORIZONTAL_ALIGNMENT_LEFT, 2, BunnyUI.INK)
+	_lbl_crystal.position = Vector2(32, 4)
 	_lbl_crystal.size = Vector2(116, 20)
 	crys_pill.add_child(_lbl_crystal)
 
 	var run_pill := Panel.new()
-	run_pill.position = Vector2(336, 9)
-	run_pill.size = Vector2(170, 30)
+	run_pill.position = Vector2(338, 9)
+	run_pill.size = Vector2(170, 28)
 	run_pill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	run_pill.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(BunnyUI.PARCHMENT_DEEP, Color("#c7a875"), 9))
+	run_pill.add_theme_stylebox_override("panel", BunnyUI.make_dark_well())
 	_top_bar.add_child(run_pill)
-	_lbl_run = BunnyUI.make_label("已完成 0 局", 13, BunnyUI.INK_SOFT, HORIZONTAL_ALIGNMENT_CENTER)
-	_lbl_run.position = Vector2(6, 6)
+	_lbl_run = BunnyUI.make_label("已完成 0 局", 13, Color("#f7ebd0"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
+	_lbl_run.position = Vector2(6, 5)
 	_lbl_run.size = Vector2(158, 18)
 	run_pill.add_child(_lbl_run)
 
 	# Row 2: Sound Toggle + Demo Boost + Reset
-	_btn_sound = _make_small_btn("  音效:开", Color("#59a34c"), Color("#6ebb5f"))
-	_btn_sound.position = Vector2(14, 44)
-	_btn_sound.size = Vector2(112, 30)
-	var ico_snd := BunnyUI.make_pixel_icon(6, 18.0)
-	ico_snd.position = Vector2(8, 5)
+	_btn_sound = _make_small_btn("   音效:开", BunnyUI.EMERALD, BunnyUI.EMERALD_HI)
+	_btn_sound.position = Vector2(12, 43)
+	_btn_sound.size = Vector2(114, 30)
+	var ico_snd := BunnyUI.make_v4_icon("sound_on", 16.0)
+	ico_snd.position = Vector2(10, 6)
 	_btn_sound.add_child(ico_snd)
 	_btn_sound.pressed.connect(func() -> void:
 		GameState.save_data["sound_enabled"] = not bool(GameState.save_data.get("sound_enabled", true))
@@ -122,9 +119,12 @@ func _build_persistent_chrome() -> void:
 	)
 	_top_bar.add_child(_btn_sound)
 
-	var btn_boost := _make_small_btn("◆ 试玩补给 (+500G/+60晶)", BunnyUI.GOLD, Color("#f7be45"))
-	btn_boost.position = Vector2(132, 44)
+	var btn_boost := _make_small_btn("   试玩补给 (+500G/+60晶)", BunnyUI.GOLD, Color("#f7be45"))
+	btn_boost.position = Vector2(132, 43)
 	btn_boost.size = Vector2(286, 30)
+	var ico_gift := BunnyUI.make_v4_icon("gift", 16.0)
+	ico_gift.position = Vector2(12, 6)
+	btn_boost.add_child(ico_gift)
 	btn_boost.pressed.connect(func() -> void:
 		GameState.grant_demo_boost()
 		AudioManager.play_mimic()
@@ -132,8 +132,8 @@ func _build_persistent_chrome() -> void:
 	_top_bar.add_child(btn_boost)
 
 	var btn_reset := _make_small_btn("重置", BunnyUI.CORAL, BunnyUI.CORAL_HI)
-	btn_reset.position = Vector2(424, 44)
-	btn_reset.size = Vector2(82, 30)
+	btn_reset.position = Vector2(424, 43)
+	btn_reset.size = Vector2(84, 30)
 	btn_reset.pressed.connect(func() -> void:
 		GameState.reset_save()
 		AudioManager.play_click()
@@ -141,7 +141,7 @@ func _build_persistent_chrome() -> void:
 	_top_bar.add_child(btn_reset)
 
 	# ==========================================================================
-	# BOTTOM 4-TAB NAVIGATION BAR (y: 872..954) — Pure Pixel Oak & Gold Tabs
+	# BOTTOM 4-TAB NAVIGATION BAR (y: 872..954) — V4 Dark Oak & Gold Tabs
 	# ==========================================================================
 	_bottom_nav = Panel.new()
 	_bottom_nav.position = Vector2(10, 872)
@@ -151,16 +151,16 @@ func _build_persistent_chrome() -> void:
 	_ui_layer.add_child(_bottom_nav)
 
 	var tabs := [
-		{ "id": "hub", "label": "冒险", "icon": 2 },
-		{ "id": "packs", "label": "卡包", "icon": 3 },
-		{ "id": "talents", "label": "星盘", "icon": 4 },
-		{ "id": "codex", "label": "伙伴", "icon": 5 },
+		{ "id": "hub", "label": "冒险", "icon": "sword" },
+		{ "id": "packs", "label": "卡包", "icon": "card_pack" },
+		{ "id": "talents", "label": "星盘", "icon": "star" },
+		{ "id": "codex", "label": "伙伴", "icon": "heart" },
 	]
 	for i in range(tabs.size()):
 		var t: Dictionary = tabs[i]
 		var tid: String = t["id"]
 		var btn := Button.new()
-		btn.text = "   " + String(t["label"])
+		btn.text = "    " + String(t["label"])
 		btn.position = Vector2(12 + i * 125, 11)
 		btn.size = Vector2(119, 60)
 		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -172,7 +172,7 @@ func _build_persistent_chrome() -> void:
 		_bottom_nav.add_child(btn)
 		_tab_buttons[tid] = btn
 
-		var t_ico := BunnyUI.make_pixel_icon(int(t["icon"]), 24.0)
+		var t_ico := BunnyUI.make_v4_icon(String(t["icon"]), 24.0)
 		t_ico.position = Vector2(14, 17)
 		btn.add_child(t_ico)
 

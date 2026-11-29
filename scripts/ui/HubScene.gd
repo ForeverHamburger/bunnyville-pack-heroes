@@ -25,7 +25,7 @@ const STAGES: Array[Dictionary] = [
 		"name": "晨曦草地",
 		"tag": "推荐",
 		"tag_col": Color("#4ca83b"),
-		"pos": Vector2(106.0, 256.0),
+		"pos": Vector2(96.0, 192.0),
 		"island_slot": 0,
 		"flag_slot": 0,
 		"rec_power": 100,
@@ -43,7 +43,7 @@ const STAGES: Array[Dictionary] = [
 		"name": "露珠花林",
 		"tag": "高魔晶",
 		"tag_col": Color("#2f94d6"),
-		"pos": Vector2(272.0, 198.0),
+		"pos": Vector2(270.0, 170.0),
 		"island_slot": 1,
 		"flag_slot": 0,
 		"rec_power": 180,
@@ -61,7 +61,7 @@ const STAGES: Array[Dictionary] = [
 		"name": "史莱姆王座",
 		"tag": "Boss挑战",
 		"tag_col": Color("#d9538f"),
-		"pos": Vector2(436.0, 258.0),
+		"pos": Vector2(444.0, 192.0),
 		"island_slot": 2,
 		"flag_slot": 1,
 		"rec_power": 300,
@@ -87,8 +87,7 @@ const HERO_SHOWCASE_FX: Dictionary = {
 }
 
 var _heroes_tex: Texture2D
-var _props_tex: Texture2D
-var _vanguard_island_tex: Texture2D
+var _diorama_tex: Texture2D
 var _vfx_layer: Node2D
 
 var _time: float = 0.0
@@ -123,8 +122,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_heroes_tex = load("res://assets/sprites/heroes_anim.png")
-	_props_tex = load("res://assets/sprites/hub_props.png")
-	_vanguard_island_tex = load("res://assets/sprites/hub_vanguard_island.png")
+	_diorama_tex = load("res://assets/env/home_diorama.png")
 	_selected_stage = clampi(GameState.selected_stage_idx, 0, STAGES.size() - 1)
 	_seed_sky_and_diorama()
 	_build_ui()
@@ -165,40 +163,47 @@ func _seed_sky_and_diorama() -> void:
 		})
 
 func _build_ui() -> void:
-	# 1) Compact Floating Chapter Header Pill (y: 96..132)
+	# 1) Compact Floating Chapter Header Pill (y: 94..130)
 	_chapter_pill = Panel.new()
-	_chapter_pill.position = Vector2(20, 96)
+	_chapter_pill.position = Vector2(20, 94)
 	_chapter_pill.size = Vector2(500, 36)
 	_chapter_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chapter_pill.add_theme_stylebox_override("panel", BunnyUI.make_panel_box(Color(1.0, 0.97, 0.90, 0.94), BunnyUI.INK, 3, 4, 14, true))
+	_chapter_pill.add_theme_stylebox_override("panel", BunnyUI.make_v4_box("pill"))
 	add_child(_chapter_pill)
-	BunnyUI.add_corner_rivets(_chapter_pill, BunnyUI.GOLD_BRIGHT, 6.0, 4.0)
 
-	var ch_lbl := BunnyUI.make_label("◆ 第1章 · 晨曦空岛大冒险", 16, BunnyUI.INK, HORIZONTAL_ALIGNMENT_LEFT)
-	ch_lbl.position = Vector2(18, 6)
-	ch_lbl.size = Vector2(290, 24)
+	var ch_ico := BunnyUI.make_v4_icon("crown", 22.0)
+	ch_ico.position = Vector2(12, 7)
+	_chapter_pill.add_child(ch_ico)
+
+	var ch_lbl := BunnyUI.make_label("第1章 · 晨曦空岛大冒险", 15, BunnyUI.INK, HORIZONTAL_ALIGNMENT_LEFT)
+	ch_lbl.position = Vector2(38, 7)
+	ch_lbl.size = Vector2(280, 22)
 	_chapter_pill.add_child(ch_lbl)
 
 	var sq_pill := Panel.new()
 	sq_pill.position = Vector2(334, 5)
-	sq_pill.size = Vector2(150, 24)
+	sq_pill.size = Vector2(152, 26)
 	sq_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sq_pill.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(Color("#eaf8dc"), Color("#72b25c"), 8))
+	sq_pill.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(Color("#f2e4c4")))
 	_chapter_pill.add_child(sq_pill)
 
-	_squad_badge_lbl = BunnyUI.make_label("小队 1/6 伙伴", 13, Color("#2f6b24"), HORIZONTAL_ALIGNMENT_CENTER)
-	_squad_badge_lbl.position = Vector2(4, 3)
-	_squad_badge_lbl.size = Vector2(142, 18)
+	var sq_ico := BunnyUI.make_v4_icon("heart", 16.0)
+	sq_ico.position = Vector2(8, 5)
+	sq_pill.add_child(sq_ico)
+
+	_squad_badge_lbl = BunnyUI.make_label("出战 1/6 伙伴", 13, Color("#3f5920"), HORIZONTAL_ALIGNMENT_LEFT)
+	_squad_badge_lbl.position = Vector2(28, 4)
+	_squad_badge_lbl.size = Vector2(120, 18)
 	sq_pill.add_child(_squad_badge_lbl)
 
-	# 2) Invisible Interactive Hit Buttons over the 3 Floating Stage Islands!
+	# 2) Invisible Interactive Hit Buttons over the 3 Village Stage Gates!
 	_stage_hit_btns.clear()
 	for i in range(STAGES.size()):
 		var stg: Dictionary = STAGES[i]
 		var sp: Vector2 = stg["pos"]
 		var hit := Button.new()
-		hit.position = sp - Vector2(68.0, 62.0)
-		hit.size = Vector2(136.0, 122.0)
+		hit.position = sp - Vector2(56.0, 56.0)
+		hit.size = Vector2(112.0, 112.0)
 		hit.flat = true
 		hit.focus_mode = Control.FOCUS_NONE
 		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -220,43 +225,43 @@ func _build_ui() -> void:
 	deck.size = Vector2(508, 198)
 	deck.add_theme_stylebox_override("panel", BunnyUI.make_parchment_panel(14, true))
 	add_child(deck)
-	BunnyUI.add_corner_rivets(deck, BunnyUI.GOLD_BRIGHT, 7.0, 5.0)
 
 	_stage_title_lbl = BunnyUI.make_label("★ 1-1 晨曦草地", 19, BunnyUI.INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_stage_title_lbl.position = Vector2(18, 10)
+	_stage_title_lbl.position = Vector2(18, 11)
 	_stage_title_lbl.size = Vector2(210, 26)
 	deck.add_child(_stage_title_lbl)
 
 	_stage_tag_panel = Panel.new()
-	_stage_tag_panel.position = Vector2(214, 10)
+	_stage_tag_panel.position = Vector2(214, 11)
 	_stage_tag_panel.size = Vector2(78, 24)
-	_stage_tag_panel.add_theme_stylebox_override("panel", BunnyUI.make_pill(BunnyUI.EMERALD, BunnyUI.INK, 10))
+	_stage_tag_panel.add_theme_stylebox_override("panel", BunnyUI.make_tag("green"))
 	deck.add_child(_stage_tag_panel)
 
 	_stage_tag_lbl = BunnyUI.make_label("推荐", 12, Color("#fffef8"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
-	_stage_tag_lbl.position = Vector2(2, 2)
+	_stage_tag_lbl.position = Vector2(2, 3)
 	_stage_tag_lbl.size = Vector2(74, 18)
 	_stage_tag_panel.add_child(_stage_tag_lbl)
 
 	_stage_power_lbl = BunnyUI.make_label("战力 120 / 推荐 100", 13, Color("#347a27"), HORIZONTAL_ALIGNMENT_RIGHT)
-	_stage_power_lbl.position = Vector2(296, 13)
+	_stage_power_lbl.position = Vector2(296, 14)
 	_stage_power_lbl.size = Vector2(194, 22)
 	deck.add_child(_stage_power_lbl)
 
-	# Stage Loot & Boss Preview Inset Well (y: 40..94)
+	# Stage Loot & Boss Preview Inset Well (y: 42..96)
 	var preview_well := Panel.new()
-	preview_well.position = Vector2(16, 40)
-	preview_well.size = Vector2(476, 54)
-	preview_well.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(Color("#f7ebd0"), Color("#c7a670"), 9))
+	preview_well.position = Vector2(16, 42)
+	preview_well.size = Vector2(476, 52)
+	preview_well.add_theme_stylebox_override("panel", BunnyUI.make_inset_well())
 	deck.add_child(preview_well)
 
 	_stage_detail_lbl = BunnyUI.make_label("", 13, BunnyUI.INK_SOFT, HORIZONTAL_ALIGNMENT_LEFT)
 	_stage_detail_lbl.position = Vector2(10, 5)
-	_stage_detail_lbl.size = Vector2(456, 44)
+	_stage_detail_lbl.size = Vector2(456, 42)
 	_stage_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	preview_well.add_child(_stage_detail_lbl)
 
-	# 3x2 Inset Power Stat Wells (y: 102..186)
+	# 3x2 Inset Power Stat Wells with crisp 16x16 V4 icons (y: 102..186)
+	var stat_icons := ["clock", "sword", "arrow", "star", "crown", "card_pack"]
 	_stats_labels.clear()
 	for i in range(6):
 		var col_i := i % 3
@@ -264,12 +269,16 @@ func _build_ui() -> void:
 		var well := Panel.new()
 		well.position = Vector2(16 + col_i * 161, 102 + row_i * 42)
 		well.size = Vector2(154, 36)
-		well.add_theme_stylebox_override("panel", BunnyUI.make_inset_well(BunnyUI.PARCHMENT_DEEP, Color("#c7a875"), 8))
+		well.add_theme_stylebox_override("panel", BunnyUI.make_inset_well())
 		deck.add_child(well)
 
-		var slbl := BunnyUI.make_label("", 13, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
-		slbl.position = Vector2(4, 8)
-		slbl.size = Vector2(146, 20)
+		var sico := BunnyUI.make_v4_icon(stat_icons[i], 16.0)
+		sico.position = Vector2(10, 10)
+		well.add_child(sico)
+
+		var slbl := BunnyUI.make_label("", 13, BunnyUI.INK, HORIZONTAL_ALIGNMENT_LEFT)
+		slbl.position = Vector2(32, 9)
+		slbl.size = Vector2(118, 20)
 		well.add_child(slbl)
 		_stats_labels.append(slbl)
 
@@ -500,229 +509,95 @@ func _fire_drill_pixelfx() -> void:
 	)
 
 func _get_vanguard_hero_pos(i: int, cnt: int) -> Vector2:
-	# Arrange 1..6 heroes cleanly across the foreground floating vanguard pixel island!
+	# Arrange 1..6 heroes cleanly across the circular stone-and-gold village podium!
 	if cnt <= 3:
-		var spacing := 118.0
+		var spacing := 104.0
 		var hx := VIEW_W * 0.5 + (float(i) - float(cnt - 1) * 0.5) * spacing
-		return Vector2(hx, 424.0)
+		var hy := 442.0 if (cnt == 3 and i == 1) else (432.0 if cnt == 3 else 438.0)
+		return Vector2(hx, hy)
 	else:
 		var row := 0 if i < 3 else 1
 		var row_cnt := 3 if row == 0 else (cnt - 3)
 		var col := i if row == 0 else (i - 3)
-		var spacing := 112.0 if row == 0 else 118.0
+		var spacing := 96.0 if row == 0 else 104.0
 		var hx := VIEW_W * 0.5 + (float(col) - float(row_cnt - 1) * 0.5) * spacing
-		var hy := 396.0 if row == 0 else 440.0
+		var hy := 410.0 if row == 0 else 448.0
 		return Vector2(hx, hy)
 
 func _snap3(v: float) -> float:
 	return floorf(v / 3.0) * 3.0
 
-func _draw_prop(slot_rect: Rect2, dst_rect: Rect2, modulate: Color = Color.WHITE) -> void:
-	if _props_tex != null:
-		var snapped := Rect2(_snap3(dst_rect.position.x), _snap3(dst_rect.position.y), dst_rect.size.x, dst_rect.size.y)
-		draw_texture_rect_region(_props_tex, snapped, slot_rect, modulate)
-
 func _draw_pixel_shadow(cx: float, cy: float, w: float, col: Color) -> void:
-	# Crisp 3-tier stepped pixel shadow (zero smooth vector ellipses!)
-	var sx := _snap3(cx)
-	var sy := _snap3(cy)
-	var sw := _snap3(w)
-	draw_rect(Rect2(sx - sw * 0.5 + 6.0, sy - 6.0, maxf(6.0, sw - 12.0), 3.0), col)
-	draw_rect(Rect2(sx - sw * 0.5, sy - 3.0, sw, 6.0), col)
+	# Crisp 3-tier stepped pixel contact shadow
+	var sx := roundf(cx)
+	var sy := roundf(cy)
+	var sw := roundf(w)
+	draw_rect(Rect2(sx - sw * 0.5 + 6.0, sy - 5.0, maxf(6.0, sw - 12.0), 3.0), col)
+	draw_rect(Rect2(sx - sw * 0.5, sy - 2.0, sw, 5.0), col)
 	draw_rect(Rect2(sx - sw * 0.5 + 6.0, sy + 3.0, maxf(6.0, sw - 12.0), 3.0), col)
-
-func _draw_pixel_beacon_ring(center: Vector2, rx: float, ry: float, fill_col: Color, rim_col: Color) -> void:
-	# Crisp stepped pixel oval ring on 3px grid (World Flipper selected stage aura!)
-	var cx := _snap3(center.x)
-	var cy := _snap3(center.y)
-	var rows := int(ry / 3.0)
-	for r in range(-rows, rows + 1):
-		var yn := float(r) / maxf(1.0, float(rows))
-		var half_w := _snap3(rx * sqrt(maxf(0.0, 1.0 - yn * yn)))
-		if half_w < 6.0:
-			continue
-		var y := cy + float(r) * 3.0
-		draw_rect(Rect2(cx - half_w, y, half_w * 2.0, 3.0), fill_col)
-		if abs(r) == rows:
-			draw_rect(Rect2(cx - half_w, y, half_w * 2.0, 3.0), rim_col)
-		else:
-			draw_rect(Rect2(cx - half_w, y, 6.0, 3.0), rim_col)
-			draw_rect(Rect2(cx + half_w - 6.0, y, 6.0, 3.0), rim_col)
-
-func _draw_glowing_air_route(p0: Vector2, p1: Vector2, ctrl: Vector2, active: bool) -> void:
-	# Winding World Flipper stepped pixel star-bead air-route (zero smooth circles!)
-	var steps := 13
-	for s in range(1, steps):
-		var t := float(s) / float(steps)
-		var omt := 1.0 - t
-		var pt := omt * omt * p0 + 2.0 * omt * t * ctrl + t * t * p1
-		var px := _snap3(pt.x)
-		var py := _snap3(pt.y)
-		var glow_col := Color(1.0, 0.90, 0.45, 0.42 if active else 0.22)
-		var core_col := Color("#fff8d6") if active else Color(0.95, 0.97, 1.0, 0.78)
-		draw_rect(Rect2(px - 3.0, py - 3.0, 9.0, 9.0), glow_col)
-		draw_rect(Rect2(px, py, 3.0, 3.0), core_col)
-
-	# Traveling 3x3 pixel diamond star spark along the route!
-	var travel_t := fposmod(_time * 0.42, 1.0)
-	var omt2 := 1.0 - travel_t
-	var spark := omt2 * omt2 * p0 + 2.0 * omt2 * travel_t * ctrl + travel_t * travel_t * p1
-	var sx := _snap3(spark.x)
-	var sy := _snap3(spark.y)
-	draw_rect(Rect2(sx - 6.0, sy, 15.0, 3.0), Color("#ffe46b"))
-	draw_rect(Rect2(sx, sy - 6.0, 3.0, 15.0), Color("#ffe46b"))
-	draw_rect(Rect2(sx - 3.0, sy - 3.0, 9.0, 9.0), Color("#fff4b0"))
-	draw_rect(Rect2(sx, sy, 3.0, 3.0), Color("#ffffff"))
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 
 	# ==========================================================================
-	# 1. PURE STEPPED PIXEL-ART SUNLIT SKY (y: 0..504) + PIXEL PARCHMENT DECK BASE
+	# 1. COZY V4 BUNNYVILLE VILLAGE DIORAMA (540x480 at 1:1 native pixels!)
 	# ==========================================================================
-	var sky_bands: Array[Color] = [
-		Color("#429ee6"),
-		Color("#5bb6f0"),
-		Color("#7ccbf8"),
-		Color("#a4dffc"),
-		Color("#cdefff"),
-		Color("#e8f7f2"),
-		Color("#fff2d4"),
-	]
-	var band_h := 72.0
-	for b in range(sky_bands.size()):
-		draw_rect(Rect2(0.0, float(b) * band_h, VIEW_W, band_h + 3.0), sky_bands[b])
-		# Crisp 3px pixel checkerboard dither seam between sky bands!
-		if b + 1 < sky_bands.size():
-			var seam_y := float(b + 1) * band_h - 3.0
-			for dx in range(0, int(VIEW_W), 12):
-				draw_rect(Rect2(float(dx), seam_y, 6.0, 3.0), sky_bands[b + 1])
+	draw_rect(Rect2(0.0, 0.0, VIEW_W, VIEW_H), Color("#231820"))
+	if _diorama_tex != null:
+		draw_texture_rect(_diorama_tex, Rect2(0.0, 0.0, 540.0, 480.0), false)
 
-	# Lower cozy parchment background behind UI deck with crisp pixel-wood divider
-	draw_rect(Rect2(0.0, 504.0, VIEW_W, VIEW_H - 504.0), Color("#f2e3c2"))
-	draw_rect(Rect2(0.0, 498.0, VIEW_W, 9.0), BunnyUI.INK)
-	draw_rect(Rect2(0.0, 501.0, VIEW_W, 3.0), BunnyUI.GOLD_BRIGHT)
-
-	# Distant Parallax Floating Islets (from hub_props.png bottom-right)
-	var isle_a_y := _snap3(154.0 + sin(_time * 1.1) * 4.5)
-	var isle_b_y := _snap3(148.0 + sin(_time * 0.9 + 2.1) * 4.0)
-	_draw_prop(Rect2(256, 192, 128, 64), Rect2(24.0, isle_a_y, 108.0, 54.0), Color(1, 1, 1, 0.90))
-	_draw_prop(Rect2(384, 192, 128, 64), Rect2(414.0, isle_b_y, 96.0, 48.0), Color(1, 1, 1, 0.90))
-
-	# Slowly Drifting Pixel Clouds (from hub_props.png bottom-left)
-	for c in _clouds:
-		var slot: int = int(c["slot"])
-		var sc: float = float(c["scale"])
-		var cw := _snap3(114.0 * sc)
-		var ch := _snap3(57.0 * sc)
-		var cx := float(c["x"]) - cw * 0.5
-		var cy := float(c["y"])
-		_draw_prop(Rect2(float(slot) * 128.0, 192.0, 128.0, 64.0), Rect2(cx, cy, cw, ch), Color(1.0, 1.0, 1.0, float(c["alpha"])))
+	# Warm dark-plum & gold trim divider below the village clearing (y: 480..506)
+	draw_rect(Rect2(0.0, 480.0, VIEW_W, 4.0), BunnyUI.INK)
+	draw_rect(Rect2(0.0, 484.0, VIEW_W, 2.0), BunnyUI.GOLD)
+	draw_rect(Rect2(0.0, 486.0, VIEW_W, 2.0), BunnyUI.INK)
 
 	# ==========================================================================
-	# 2. WORLD FLIPPER WINDING PIXEL AIR-ROUTE & 3 FLOATING STAGE ISLANDS
+	# 2. INTERACTIVE VILLAGE STAGE GATES (1-1 / 1-2 / 1-3) SELECTION MARKERS
 	# ==========================================================================
-	var p0: Vector2 = STAGES[0]["pos"]
-	var p1: Vector2 = STAGES[1]["pos"]
-	var p2: Vector2 = STAGES[2]["pos"]
-	_draw_glowing_air_route(p0 + Vector2(22.0, -14.0), p1 + Vector2(-24.0, 6.0), Vector2(170.0, 212.0), _selected_stage >= 0)
-	_draw_glowing_air_route(p1 + Vector2(24.0, 6.0), p2 + Vector2(-22.0, -14.0), Vector2(374.0, 208.0), _selected_stage >= 1)
-
 	for i in range(STAGES.size()):
 		var stg: Dictionary = STAGES[i]
 		var sp: Vector2 = stg["pos"]
 		var is_sel: bool = (i == _selected_stage)
-		var bob := _snap3(sin(_time * 1.9 + float(i) * 1.7) * (6.0 if is_sel else 3.0))
-		var sc := 1.125 if is_sel else 0.9375
-		var isz := _snap3(114.0 * sc)
-		var center := sp + Vector2(0.0, bob)
 
-		# Selected island crisp stepped pixel golden beacon ring!
 		if is_sel:
-			var pulse_r := 57.0 + _snap3(sin(_time * 4.2) * 3.0)
-			_draw_pixel_beacon_ring(
-				center + Vector2(0.0, -6.0),
-				pulse_r,
-				27.0,
-				Color(1.0, 0.90, 0.42, 0.28 + _stage_flash_t * 0.30),
-				Color("#ffe478")
-			)
+			# Crisp golden animated selection corner brackets around the chosen village gate!
+			var bx := roundf(sp.x - 46.0)
+			var by := roundf(maxf(133.0, sp.y - 44.0))
+			var bw := 92.0
+			var bh := roundf((sp.y + 44.0) - by)
+			var pulse_a := 0.18 + 0.10 * sin(_time * 4.5) + _stage_flash_t * 0.25
+			draw_rect(Rect2(bx, by, bw, bh), Color(1.0, 0.90, 0.42, pulse_a))
+			var gc := BunnyUI.GOLD_BRIGHT
+			var cl := 12.0
+			# 4 crisp 3px corner brackets
+			draw_rect(Rect2(bx, by, cl, 3.0), gc)
+			draw_rect(Rect2(bx, by, 3.0, cl), gc)
+			draw_rect(Rect2(bx + bw - cl, by, cl, 3.0), gc)
+			draw_rect(Rect2(bx + bw - 3.0, by, 3.0, cl), gc)
+			draw_rect(Rect2(bx, by + bh - 3.0, cl, 3.0), gc)
+			draw_rect(Rect2(bx, by + bh - cl, 3.0, cl), gc)
+			draw_rect(Rect2(bx + bw - cl, by + bh - 3.0, cl, 3.0), gc)
+			draw_rect(Rect2(bx + bw - 3.0, by + bh - cl, 3.0, cl), gc)
 
-		# Floating Pixel Island Sprite (slots 0, 1, 2 on top row of hub_props.png)
-		var islot: int = int(stg["island_slot"])
-		_draw_prop(
-			Rect2(float(islot) * 128.0, 0.0, 128.0, 128.0),
-			Rect2(center.x - isz * 0.5, center.y - isz * 0.5, isz, isz)
-		)
+			# Bouncing golden pixel arrow pointer cleanly visible below chapter pill
+			var ay := roundf(maxf(134.0, by - 11.0) + sin(_time * 5.2) * 2.0)
+			draw_rect(Rect2(sp.x - 9.0, ay - 1.0, 18.0, 5.0), BunnyUI.INK)
+			draw_rect(Rect2(sp.x - 8.0, ay, 16.0, 3.0), gc)
+			draw_rect(Rect2(sp.x - 5.0, ay + 3.0, 10.0, 3.0), gc)
+			draw_rect(Rect2(sp.x - 2.0, ay + 6.0, 4.0, 3.0), Color("#ffffff"))
 
-		# Island Signature Mini-Props (Tree/Crystal + Flag!)
-		if i == 0:
-			_draw_prop(Rect2(448, 128, 64, 64), Rect2(center.x - 42.0 * sc, center.y - 52.0 * sc, 36.0 * sc, 36.0 * sc))
-			_draw_prop(Rect2(0, 128, 64, 64), Rect2(center.x + 8.0 * sc, center.y - 50.0 * sc, 33.0 * sc, 33.0 * sc))
-		elif i == 1:
-			_draw_prop(Rect2(384, 128, 64, 64), Rect2(center.x - 36.0 * sc, center.y - 46.0 * sc, 33.0 * sc, 33.0 * sc))
-			_draw_prop(Rect2(0, 128, 64, 64), Rect2(center.x + 8.0 * sc, center.y - 50.0 * sc, 33.0 * sc, 33.0 * sc))
-		else:
-			_draw_prop(Rect2(64, 128, 64, 64), Rect2(center.x - 18.0 * sc, center.y - 56.0 * sc, 39.0 * sc, 39.0 * sc))
-
-		# Floating Bouncing Pixel Gold Star Cursor over Selected Stage!
-		if is_sel:
-			var star_y := _snap3(center.y - 78.0 + sin(_time * 5.2) * 4.5)
-			_draw_prop(Rect2(320, 128, 64, 64), Rect2(center.x - 15.0, star_y, 33.0, 33.0))
-
-		# Crisp Stepped Pixel Stage Plaque under each floating island
-		var pill_w := 120.0 if is_sel else 108.0
-		var pill_h := 24.0
-		var pr := Rect2(_snap3(center.x - pill_w * 0.5), _snap3(center.y + 36.0 * sc), pill_w, pill_h)
-		var pill_bg := Color("#fff3bd") if is_sel else Color("#fff8e6")
-		var pill_border: Color = BunnyUI.GOLD_DEEP if is_sel else BunnyUI.INK
-		draw_rect(Rect2(pr.position + Vector2(0, 3), pr.size), Color(0.17, 0.09, 0.07, 0.45))
-		draw_rect(Rect2(pr.position - Vector2(3, 0), pr.size + Vector2(6, 0)), pill_border)
-		draw_rect(Rect2(pr.position - Vector2(0, 3), pr.size + Vector2(0, 6)), pill_border)
-		draw_rect(pr, pill_bg)
-		draw_rect(Rect2(pr.position, Vector2(pr.size.x, 3.0)), Color("#ffffff"))
-		var stage_lbl := "%s %s" % [String(stg["code"]), String(stg["name"])]
-		draw_string(font, Vector2(pr.position.x, pr.position.y + 17.0), stage_lbl, HORIZONTAL_ALIGNMENT_CENTER, pill_w, 12, BunnyUI.INK)
+		# Compact dark-wood stage name plaque cleanly under each gate arch
+		var pw := 84.0 if is_sel else 76.0
+		var ph := 20.0
+		var px := roundf(sp.x - pw * 0.5)
+		var py := roundf(sp.y + 44.0)
+		draw_rect(Rect2(px - 2.0, py - 2.0, pw + 4.0, ph + 4.0), BunnyUI.INK)
+		draw_rect(Rect2(px - 1.0, py - 1.0, pw + 2.0, ph + 2.0), BunnyUI.GOLD_BRIGHT if is_sel else Color("#8a6845"))
+		draw_rect(Rect2(px, py, pw, ph), Color("#3d2219") if is_sel else Color(0.18, 0.13, 0.16, 0.88))
+		draw_string(font, Vector2(px, py + 15.0), String(stg["name"]), HORIZONTAL_ALIGNMENT_CENTER, pw, 12, Color("#ffe88a") if is_sel else Color("#f0e4cc"))
 
 	# ==========================================================================
-	# 3. FOREGROUND 100% PIXEL-ART FLOATING VANGUARD ISLAND SPRITE (y: 330..522)
-	#    Swaps seamlessly across all 3 hand-pixeled island themes (Meadow / Dewdrop / Throne)!
-	# ==========================================================================
-	var plat_bob := _snap3(sin(_time * 1.4) * 3.0)
-	if _vanguard_island_tex != null:
-		var island_src := Rect2(0.0, float(_selected_stage) * 192.0, 540.0, 192.0)
-		var island_dst := Rect2(0.0, 324.0 + plat_bob, 540.0, 192.0)
-		draw_texture_rect_region(_vanguard_island_tex, island_dst, island_src)
-
-	# Swaying 3px pixel blossoms on foreground turf
-	for fl in _flowers:
-		var fx: float = _snap3(float(fl["x"]))
-		var fy: float = _snap3(float(fl["y"]) + plat_bob)
-		var sw := 3.0 if sin(_time * 2.4 + float(fl["phase"])) > 0.25 else 0.0
-		draw_rect(Rect2(fx + sw - 3.0, fy, 9.0, 3.0), Color(fl["col"]))
-		draw_rect(Rect2(fx + sw, fy - 3.0, 3.0, 9.0), Color(fl["col"]))
-		draw_rect(Rect2(fx + sw, fy, 3.0, 3.0), Color("#f2b830"))
-
-	# Cozy Village Windmill Cottage (left edge of vanguard deck)
-	var wm_pos := Vector2(18.0, _snap3(354.0 + plat_bob))
-	_draw_prop(Rect2(384, 0, 128, 128), Rect2(wm_pos.x, wm_pos.y, 75.0, 75.0))
-	var sail_hub := wm_pos + Vector2(37.5, 27.0)
-	draw_set_transform(sail_hub, _time * 0.95, Vector2.ONE)
-	draw_texture_rect_region(_props_tex, Rect2(-24.0, -24.0, 48.0, 48.0), Rect2(256, 128, 64, 64))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# Cozy Meadow Signpost & Glowing Street Lantern (right edge of vanguard deck)
-	_draw_prop(Rect2(128, 128, 64, 64), Rect2(441.0, 375.0 + plat_bob, 45.0, 45.0))
-	_draw_prop(Rect2(192, 128, 64, 64), Rect2(465.0, 354.0 + plat_bob, 45.0, 45.0))
-	# Crisp pixel diamond halo around street lantern
-	var lant_glow := 0.28 + sin(_time * 3.8) * 0.08
-	var lx := 489.0
-	var ly := _snap3(372.0 + plat_bob)
-	draw_rect(Rect2(lx - 9.0, ly - 3.0, 21.0, 9.0), Color(1.0, 0.90, 0.45, lant_glow))
-	draw_rect(Rect2(lx - 3.0, ly - 9.0, 9.0, 21.0), Color(1.0, 0.90, 0.45, lant_glow))
-
-	# ==========================================================================
-	# 4. LIVELY 32x32 PIXEL HERO SQUAD ON VANGUARD ISLAND (3x Integer Scale!)
+	# 3. 100% PURE-CODE V4 128x128 HERO SQUAD ON STONE VILLAGE PODIUM (EXACT 1:1!)
 	# ==========================================================================
 	var unlocked := GameState.get_unlocked_heroes()
 	var cnt := unlocked.size()
@@ -733,11 +608,11 @@ func _draw() -> void:
 		var hdef: Dictionary = GameState.HERO_DEFS[hid]
 		var prog: Dictionary = GameState.save_data["heroes"][hid]
 		var stars := int(prog["stars"])
-		var base_pos := _get_vanguard_hero_pos(i, cnt) + Vector2(0.0, plat_bob)
+		var base_pos := _get_vanguard_hero_pos(i, cnt)
 
-		var sway_x := _snap3(sin(_time * 1.15 + float(i) * 1.9) * 6.0)
-		var hx := _snap3(base_pos.x + sway_x)
-		var hy := _snap3(base_pos.y)
+		var sway_x := roundf(sin(_time * 1.15 + float(i) * 1.9) * 3.0)
+		var hx := roundf(base_pos.x + sway_x)
+		var foot_y := roundf(base_pos.y)
 
 		var anim_row := 0
 		var hop_y := 0.0
@@ -748,7 +623,7 @@ func _draw() -> void:
 				hop_y = -3.0
 			else:
 				anim_row = 5
-				hop_y = _snap3(-9.0 * sin((_drill_timer / 0.42) * PI))
+				hop_y = roundf(-8.0 * sin((_drill_timer / 0.42) * PI))
 		else:
 			var cycle := fposmod(_time + float(i) * 1.07, 4.2)
 			if cycle > 3.55 and cycle < 3.85:
@@ -761,42 +636,42 @@ func _draw() -> void:
 				anim_row = 3
 				hop_y = 0.0
 
-		# Stepped pixel ground shadow (zero smooth vector ellipses!)
-		var shad_w := 54.0 - maxf(0.0, -hop_y) * 1.5
-		_draw_pixel_shadow(hx, hy + 36.0, shad_w, Color(0.15, 0.24, 0.12, 0.36))
+		# Grounded warm-plum contact shadow on the circular stone podium
+		var shad_w := 56.0 - maxf(0.0, -hop_y) * 1.5
+		_draw_pixel_shadow(hx, foot_y - 2.0, shad_w, Color(0.11, 0.09, 0.13, 0.42))
 
-		# Exact 3x integer pixel scale (96x96 = 32x32 * 3, ZERO mixels!)
-		var spr_sz := 96.0
+		# EXACT 1:1 native 128x128 HD-Pixel display (feet baseline y=118 inside 128x128!)
+		var spr_sz := 128.0
 		var src := Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, float(anim_row) * HERO_SRC_SIZE, HERO_SRC_SIZE, HERO_SRC_SIZE)
-		var dst := Rect2(hx - spr_sz * 0.5, hy - spr_sz * 0.5 + hop_y, spr_sz, spr_sz)
+		var dst := Rect2(hx - spr_sz * 0.5, foot_y - 118.0 + hop_y, spr_sz, spr_sz)
 		draw_texture_rect_region(_heroes_tex, dst, src)
 		_last_hero_rects.append({ "idx": i, "rect": dst })
 
-		# Crisp pixel plaque name + star tag under hero
+		# Sleek dark-wood gold-trimmed name badge cleanly below the podium rim (never covers boots!)
 		var pw := 90.0
 		var ph := 18.0
-		var pill := Rect2(_snap3(hx - pw * 0.5), _snap3(hy + 33.0), pw, ph)
-		draw_rect(Rect2(pill.position - Vector2(3, 0), pill.size + Vector2(6, 0)), BunnyUI.INK)
-		draw_rect(Rect2(pill.position - Vector2(0, 3), pill.size + Vector2(0, 6)), BunnyUI.INK)
-		draw_rect(pill, Color("#fff8e6"))
+		var pill := Rect2(roundf(hx - pw * 0.5), roundf(foot_y + 6.0), pw, ph)
+		draw_rect(Rect2(pill.position - Vector2(2, 2), pill.size + Vector2(4, 4)), BunnyUI.INK)
+		draw_rect(Rect2(pill.position - Vector2(1, 1), pill.size + Vector2(2, 2)), BunnyUI.GOLD)
+		draw_rect(pill, Color("#352019"))
 		var short_name := String(hdef["name"]).substr(0, 4)
 		var lbl := "%s %d★" % [short_name, stars]
-		draw_string(font, Vector2(pill.position.x, pill.position.y + 14.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, pw, 12, BunnyUI.INK)
+		draw_string(font, Vector2(pill.position.x, pill.position.y + 14.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, pw, 12, Color("#fff6df"))
 
 	# ==========================================================================
-	# 5. FLUTTERING PIXEL BUTTERFLIES & FLOATING SUNLIT MOTES (3px Pixel Grid)
+	# 4. FLUTTERING PIXEL BUTTERFLIES & FLOATING SUNLIT MOTES
 	# ==========================================================================
 	var bcols: Array[Color] = [Color("#fff380"), Color("#ffb3d9"), Color("#a6e8ff")]
 	for bi in range(3):
 		var bt := _time * (0.72 + float(bi) * 0.16) + float(bi) * 2.2
 		var bx := _snap3(64.0 + fposmod(bt * 42.0, 412.0))
-		var by := _snap3(196.0 + float(bi) * 76.0 + sin(bt * 3.6) * 16.0)
-		var wing := 6.0 if sin(_time * 16.0 + float(bi) * 2.0) > 0.0 else 3.0
+		var by := _snap3(160.0 + float(bi) * 72.0 + sin(bt * 3.6) * 14.0)
+		var wing := 5.0 if sin(_time * 16.0 + float(bi) * 2.0) > 0.0 else 2.0
 		var bcol: Color = bcols[bi]
-		draw_rect(Rect2(bx - wing, by - 3.0, wing, 6.0), bcol)
-		draw_rect(Rect2(bx + 3.0, by - 3.0, wing, 6.0), bcol)
-		draw_rect(Rect2(bx, by - 3.0, 3.0, 6.0), BunnyUI.INK)
+		draw_rect(Rect2(bx - wing, by - 2.0, wing, 5.0), bcol)
+		draw_rect(Rect2(bx + 2.0, by - 2.0, wing, 5.0), bcol)
+		draw_rect(Rect2(bx, by - 2.0, 2.0, 5.0), BunnyUI.INK)
 
 	for m in _motes:
 		var mp: Vector2 = m["pos"]
-		draw_rect(Rect2(_snap3(mp.x), _snap3(mp.y), 3.0, 3.0), Color(1.0, 0.98, 0.78, 0.76))
+		draw_rect(Rect2(roundf(mp.x), roundf(mp.y), 2.0, 2.0), Color(1.0, 0.98, 0.78, 0.72))

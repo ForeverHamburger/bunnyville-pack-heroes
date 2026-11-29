@@ -9,7 +9,7 @@
     "h": 75,
     "ox": 52.0,
     "oy": 62.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "arcane/star-fall": {
     "path": "res://assets/vfx_baked/arcane__star-fall.png",
@@ -21,7 +21,7 @@
     "h": 86,
     "ox": 62.0,
     "oy": 75.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "explosions/firework-burst": {
     "path": "res://assets/vfx_baked/explosions__firework-burst.png",
@@ -33,7 +33,7 @@
     "h": 124,
     "ox": 60.0,
     "oy": 50.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "explosions/small-explosion": {
     "path": "res://assets/vfx_baked/explosions__small-explosion.png",
@@ -45,7 +45,7 @@
     "h": 120,
     "ox": 75.0,
     "oy": 98.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "holy/feather-burst": {
     "path": "res://assets/vfx_baked/holy__feather-burst.png",
@@ -57,7 +57,7 @@
     "h": 80,
     "ox": 40.0,
     "oy": 30.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "holy/heal-aoe": {
     "path": "res://assets/vfx_baked/holy__heal-aoe.png",
@@ -69,7 +69,7 @@
     "h": 68,
     "ox": 64.0,
     "oy": 52.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "holy/holy-pillar": {
     "path": "res://assets/vfx_baked/holy__holy-pillar.png",
@@ -81,7 +81,7 @@
     "h": 116,
     "ox": 48.0,
     "oy": 102.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "holy/sunburst": {
     "path": "res://assets/vfx_baked/holy__sunburst.png",
@@ -105,7 +105,7 @@
     "h": 96,
     "ox": 72.0,
     "oy": 75.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "melee/claw-swipe": {
     "path": "res://assets/vfx_baked/melee__claw-swipe.png",
@@ -129,7 +129,7 @@
     "h": 52,
     "ox": 52.0,
     "oy": 42.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "melee/sword-slash": {
     "path": "res://assets/vfx_baked/melee__sword-slash.png",
@@ -177,7 +177,7 @@
     "h": 68,
     "ox": 42.0,
     "oy": 53.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "impacts/ground-slam": {
     "path": "res://assets/vfx_baked/impacts__ground-slam.png",
@@ -189,7 +189,7 @@
     "h": 104,
     "ox": 72.0,
     "oy": 82.0,
-    "scale_mul": 2.0
+    "scale_mul": 1.0
   },
   "impacts/hit-spark": {
     "path": "res://assets/vfx_baked/impacts__hit-spark.png",

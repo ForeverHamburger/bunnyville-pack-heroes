@@ -8,14 +8,16 @@ extends Node2D
 signal died(enemy: BattleEnemy)
 signal boss_slammed(pos: Vector2, slam_radius: float)
 
+const BOSS_TEX_PATH := "res://assets/sprites/boss_slime_king.png"
+
 const ENEMY_CONFIGS := {
-	"slime":      { "idx": 0, "hp": 26,  "speed": 64.0,  "radius": 22.0, "scale": 0.48, "fps": 6.8,  "gold": 3,   "crystal_chance": 0.16, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#5be3a6") },
-	"mushroom":   { "idx": 1, "hp": 42,  "speed": 80.0,  "radius": 22.0, "scale": 0.50, "fps": 7.6,  "gold": 5,   "crystal_chance": 0.24, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#f06565") },
-	"bat":        { "idx": 2, "hp": 32,  "speed": 112.0, "radius": 20.0, "scale": 0.48, "fps": 13.5, "gold": 5,   "crystal_chance": 0.26, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#a996ff") },
-	"golem":      { "idx": 3, "hp": 115, "speed": 50.0,  "radius": 30.0, "scale": 0.62, "fps": 5.4,  "gold": 13,  "crystal_chance": 0.85, "crystals": 2, "elite": true,  "mimic": false, "boss": false, "accent": Color("#8bd46e") },
-	"acorn":      { "idx": 4, "hp": 175, "speed": 68.0,  "radius": 30.0, "scale": 0.62, "fps": 6.6,  "gold": 22,  "crystal_chance": 1.0,  "crystals": 3, "elite": true,  "mimic": false, "boss": false, "accent": Color("#d99a5b") },
-	"mimic":      { "idx": 5, "hp": 125, "speed": 78.0,  "radius": 30.0, "scale": 0.62, "fps": 8.8,  "gold": 58,  "crystal_chance": 1.0,  "crystals": 6, "elite": true,  "mimic": true,  "boss": false, "accent": Color("#ffca4b") },
-	"slime_king": { "idx": 0, "hp": 520, "speed": 54.0,  "radius": 52.0, "scale": 1.24, "fps": 5.5,  "gold": 120, "crystal_chance": 1.0,  "crystals": 7, "elite": true,  "mimic": false, "boss": true,  "accent": Color("#4ce89a") },
+	"slime":      { "idx": 0, "hp": 26,  "speed": 64.0,  "radius": 28.0, "scale": 1.0, "fps": 6.8,  "gold": 3,   "crystal_chance": 0.16, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#5be3a6") },
+	"mushroom":   { "idx": 1, "hp": 42,  "speed": 80.0,  "radius": 28.0, "scale": 1.0, "fps": 7.6,  "gold": 5,   "crystal_chance": 0.24, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#f06565") },
+	"bat":        { "idx": 2, "hp": 32,  "speed": 112.0, "radius": 26.0, "scale": 1.0, "fps": 13.5, "gold": 5,   "crystal_chance": 0.26, "crystals": 1, "elite": false, "mimic": false, "boss": false, "accent": Color("#a996ff") },
+	"golem":      { "idx": 3, "hp": 115, "speed": 50.0,  "radius": 36.0, "scale": 1.0, "fps": 5.4,  "gold": 13,  "crystal_chance": 0.85, "crystals": 2, "elite": true,  "mimic": false, "boss": false, "accent": Color("#8bd46e") },
+	"acorn":      { "idx": 4, "hp": 175, "speed": 68.0,  "radius": 34.0, "scale": 1.0, "fps": 6.6,  "gold": 22,  "crystal_chance": 1.0,  "crystals": 3, "elite": true,  "mimic": false, "boss": false, "accent": Color("#d99a5b") },
+	"mimic":      { "idx": 5, "hp": 125, "speed": 78.0,  "radius": 34.0, "scale": 1.0, "fps": 8.8,  "gold": 58,  "crystal_chance": 1.0,  "crystals": 6, "elite": true,  "mimic": true,  "boss": false, "accent": Color("#ffca4b") },
+	"slime_king": { "idx": 0, "hp": 520, "speed": 54.0,  "radius": 58.0, "scale": 1.0, "fps": 5.5,  "gold": 120, "crystal_chance": 1.0,  "crystals": 7, "elite": true,  "mimic": false, "boss": true,  "accent": Color("#4ce89a") },
 }
 
 var enemy_id: int = 0
@@ -83,8 +85,15 @@ func setup(uid: int, type_id: String, anim_tex: Texture2D, hit_shader: Shader, t
 	_sprite = Sprite2D.new()
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_atlas = AtlasTexture.new()
-	_atlas.atlas = anim_tex
-	_atlas.region = Rect2(_col_idx * 128, 0, 128, 128)
+	if is_boss:
+		var btex: Texture2D = load(BOSS_TEX_PATH)
+		_atlas.atlas = btex if btex != null else anim_tex
+		_atlas.region = Rect2(0, 0, 160, 160)
+		_sprite.offset = Vector2(0.0, -70.0)
+	else:
+		_atlas.atlas = anim_tex
+		_atlas.region = Rect2(_col_idx * 128, 0, 128, 128)
+		_sprite.offset = Vector2(0.0, -54.0)
 	_sprite.texture = _atlas
 	_sprite.scale = Vector2(_base_scale, _base_scale)
 	if hit_shader != null:
@@ -92,19 +101,6 @@ func setup(uid: int, type_id: String, anim_tex: Texture2D, hit_shader: Shader, t
 		_shader_mat.shader = hit_shader
 		_sprite.material = _shader_mat
 	add_child(_sprite)
-
-	# Giant Sprout Slime King Golden Crown!
-	if is_boss and env_tex != null:
-		_crown_sprite = Sprite2D.new()
-		_crown_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var cat := AtlasTexture.new()
-		cat.atlas = env_tex
-		cat.region = Rect2(7 * 64, 0, 64, 64)
-		_crown_sprite.texture = cat
-		_crown_sprite.scale = Vector2(1.15, 1.15)
-		_crown_sprite.position = Vector2(0.0, -76.0)
-		_crown_sprite.z_index = 2
-		add_child(_crown_sprite)
 
 func apply_slow(dur: float) -> void:
 	slow_timer = maxf(slow_timer, dur * (0.45 if is_boss else 1.0))
@@ -135,7 +131,10 @@ func step_enemy(dt: float, target_pos: Vector2, map_rect: Rect2, obstacles: Arra
 	if frame != _cur_frame:
 		_cur_frame = frame
 		if _atlas != null:
-			_atlas.region = Rect2(_col_idx * 128, _cur_frame * 128, 128, 128)
+			if is_boss:
+				_atlas.region = Rect2(_cur_frame * 160, 0, 160, 160)
+			else:
+				_atlas.region = Rect2(_col_idx * 128, _cur_frame * 128, 128, 128)
 
 	var move_sp := speed * (0.50 if slow_timer > 0.0 else 1.0)
 
@@ -187,7 +186,7 @@ func step_enemy(dt: float, target_pos: Vector2, map_rect: Rect2, obstacles: Arra
 		var dist := delta.length()
 		if absf(delta.x) > 4.0:
 			_target_facing = -1.0 if delta.x < 0.0 else 1.0
-		if dist > 26.0:
+		if dist > 44.0:
 			position += (delta / dist) * move_sp * dt
 
 	_facing = lerpf(_facing, _target_facing, minf(1.0, dt * 18.0))
@@ -267,30 +266,31 @@ func _draw() -> void:
 					draw_rect(Rect2(-hw, yy, 6.0, 6.0), Color(1.0, 0.38, 0.24, 0.88))
 					draw_rect(Rect2(hw - 6.0, yy, 6.0, 6.0), Color(1.0, 0.38, 0.24, 0.88))
 
-	# Height-reactive stepped pixel ground shadow (zero smooth vector ellipses!)
+	# Height-reactive stepped pixel ground shadow at exact foot baseline (y=0)
 	var airborne := (_cur_frame == 1 or _cur_frame == 2) or _boss_jump_z > 8.0
-	var sh_scale := clampf(1.0 - _boss_jump_z * 0.005, 0.55, 1.0) * (0.84 if airborne else 1.0)
-	var shadow_col := Color(1.0, 0.82, 0.30, 0.48) if is_mimic else Color(0.14, 0.24, 0.12, 0.40 if not airborne else 0.26)
-	var sy := 56.0 if is_boss else 24.0
-	var sw := floorf((radius * 1.85 * sh_scale) / 3.0) * 3.0
-	draw_rect(Rect2(-sw * 0.5 + 6.0, sy - 6.0, maxf(6.0, sw - 12.0), 3.0), shadow_col)
-	draw_rect(Rect2(-sw * 0.5, sy - 3.0, sw, 6.0), shadow_col)
+	var sh_scale := clampf(1.0 - _boss_jump_z * 0.005, 0.55, 1.0) * (0.88 if airborne else 1.0)
+	var shadow_col := Color(1.0, 0.82, 0.30, 0.45) if is_mimic else Color(0.10, 0.11, 0.13, 0.36 if not airborne else 0.24)
+	var sy := 2.0 if is_boss else (10.0 if enemy_type == "bat" else 0.0)
+	var sw := floorf((radius * (2.2 if is_boss else 1.85) * sh_scale) / 3.0) * 3.0
+	draw_rect(Rect2(-sw * 0.5 + 6.0, sy - 5.0, maxf(6.0, sw - 12.0), 3.0), shadow_col)
+	draw_rect(Rect2(-sw * 0.5, sy - 2.0, sw, 5.0), shadow_col)
 	draw_rect(Rect2(-sw * 0.5 + 6.0, sy + 3.0, maxf(6.0, sw - 12.0), 3.0), shadow_col)
 
 	# Pixel frost crystal brackets when slowed
 	if slow_timer > 0.0:
-		var r := floorf((radius * 0.85) / 3.0) * 3.0
-		draw_rect(Rect2(-r, -r * 0.5, 6.0, 15.0), Color("#7ce8ff", 0.85))
-		draw_rect(Rect2(r - 6.0, -r * 0.4, 6.0, 12.0), Color("#7ce8ff", 0.85))
-		draw_rect(Rect2(-9.0, 12.0, 18.0, 6.0), Color("#d6f9ff", 0.88))
+		var r := floorf((radius * 0.90) / 3.0) * 3.0
+		var cy := -54.0 if is_boss else -36.0
+		draw_rect(Rect2(-r, cy - 8.0, 6.0, 15.0), Color("#7ce8ff", 0.85))
+		draw_rect(Rect2(r - 6.0, cy - 6.0, 6.0, 12.0), Color("#7ce8ff", 0.85))
+		draw_rect(Rect2(-9.0, -4.0, 18.0, 6.0), Color("#d6f9ff", 0.88))
 
-	# Crisp pixel HP bar (Boss has its own huge 9-slice HUD bar at top of screen!)
+	# Crisp pixel HP bar cleanly above 128x128 monster head (Boss uses dedicated top HUD bar!)
 	if not is_boss and (hp < max_hp or is_elite):
 		var bw := 54.0 if is_elite else 39.0
 		var bx := -bw * 0.5
-		var by := -42.0
-		draw_rect(Rect2(bx - 3.0, by - 3.0, bw + 6.0, 12.0), Color("#2b1812"))
-		draw_rect(Rect2(bx, by, bw, 6.0), Color("#f6ead2"))
+		var by := -114.0 if enemy_type == "acorn" else (-96.0 if enemy_type == "golem" else -88.0)
+		draw_rect(Rect2(bx - 3.0, by - 3.0, bw + 6.0, 12.0), Color("#1c1220"))
+		draw_rect(Rect2(bx, by, bw, 6.0), Color("#2a1e33"))
 		var ratio := clampf(float(hp) / float(max_hp), 0.0, 1.0)
 		var fill_col := Color("#ffca4b") if is_mimic else Color("#eb4d55")
 		var fw := ceilf((bw * ratio) / 3.0) * 3.0

@@ -1,0 +1,1311 @@
+{
+ "version": 1,
+ "biomes": {
+  "0": {
+   "atlas": "props_0.png",
+   "props": {
+    "tree_a": {
+     "rect": [
+      128,
+      2,
+      89,
+      122
+     ],
+     "anchor": [
+      45,
+      113
+     ],
+     "radius": 28,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       113,
+       290,
+       71,
+       25
+      ],
+      "anchor": [
+       30,
+       14
+      ]
+     }
+    },
+    "tree_b": {
+     "rect": [
+      219,
+      2,
+      70,
+      117
+     ],
+     "anchor": [
+      35,
+      109
+     ],
+     "radius": 24,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       287,
+       290,
+       59,
+       21
+      ],
+      "anchor": [
+       24,
+       11
+      ]
+     }
+    },
+    "bush": {
+     "rect": [
+      377,
+      225,
+      49,
+      36
+     ],
+     "anchor": [
+      24,
+      33
+     ],
+     "radius": 22,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       385,
+       290,
+       51,
+       17
+      ],
+      "anchor": [
+       22,
+       9
+      ]
+     }
+    },
+    "rock_a": {
+     "rect": [
+      2,
+      290,
+      44,
+      27
+     ],
+     "anchor": [
+      21,
+      24
+     ],
+     "radius": 20,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       438,
+       290,
+       47,
+       15
+      ],
+      "anchor": [
+       20,
+       8
+      ]
+     }
+    },
+    "rock_b": {
+     "rect": [
+      348,
+      290,
+      35,
+      19
+     ],
+     "anchor": [
+      18,
+      16
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       245,
+       319,
+       39,
+       13
+      ],
+      "anchor": [
+       17,
+       7
+      ]
+     }
+    },
+    "stump": {
+     "rect": [
+      48,
+      290,
+      27,
+      27
+     ],
+     "anchor": [
+      14,
+      20
+     ],
+     "radius": 12,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       286,
+       319,
+       31,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "flowers": {
+     "rect": [
+      186,
+      290,
+      26,
+      23
+     ],
+     "anchor": [
+      13,
+      20
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       2,
+       335,
+       25,
+       9
+      ],
+      "anchor": [
+       10,
+       5
+      ]
+     }
+    },
+    "fence": {
+     "rect": [
+      428,
+      225,
+      56,
+      28
+     ],
+     "anchor": [
+      28,
+      25
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       393,
+       319,
+       57,
+       11
+      ],
+      "anchor": [
+       26,
+       6
+      ]
+     }
+    },
+    "lantern": {
+     "rect": [
+      485,
+      128,
+      17,
+      63
+     ],
+     "anchor": [
+      9,
+      60
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       29,
+       335,
+       21,
+       9
+      ],
+      "anchor": [
+       8,
+       4
+      ]
+     }
+    },
+    "pillar": {
+     "rect": [
+      385,
+      128,
+      30,
+      72
+     ],
+     "anchor": [
+      15,
+      69
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       319,
+       319,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pillar_broken": {
+     "rect": [
+      2,
+      225,
+      30,
+      63
+     ],
+     "anchor": [
+      15,
+      59
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       356,
+       319,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pad": {
+     "rect": [
+      417,
+      128,
+      66,
+      64
+     ],
+     "anchor": [
+      33,
+      30
+     ],
+     "radius": 0,
+     "layer": "ground",
+     "shadow": {
+      "rect": [
+       214,
+       290,
+       71,
+       23
+      ],
+      "anchor": [
+       33,
+       6
+      ]
+     }
+    },
+    "signpost": {
+     "rect": [
+      339,
+      225,
+      36,
+      42
+     ],
+     "anchor": [
+      15,
+      39
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       52,
+       335,
+       21,
+       9
+      ],
+      "anchor": [
+       7,
+       5
+      ]
+     }
+    },
+    "mushroom": {
+     "rect": [
+      77,
+      290,
+      34,
+      26
+     ],
+     "anchor": [
+      16,
+      22
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       452,
+       319,
+       33,
+       11
+      ],
+      "anchor": [
+       14,
+       6
+      ]
+     }
+    },
+    "plaza_center": {
+     "rect": [
+      2,
+      2,
+      124,
+      124
+     ],
+     "anchor": [
+      62,
+      62
+     ],
+     "radius": 0,
+     "layer": "ground"
+    },
+    "gate_1": {
+     "rect": [
+      291,
+      2,
+      84,
+      95
+     ],
+     "anchor": [
+      42,
+      92
+     ],
+     "radius": 10,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       2,
+       319,
+       79,
+       14
+      ],
+      "anchor": [
+       37,
+       5
+      ]
+     }
+    },
+    "gate_2": {
+     "rect": [
+      377,
+      2,
+      84,
+      95
+     ],
+     "anchor": [
+      42,
+      92
+     ],
+     "radius": 10,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       83,
+       319,
+       79,
+       14
+      ],
+      "anchor": [
+       37,
+       5
+      ]
+     }
+    },
+    "gate_3": {
+     "rect": [
+      2,
+      128,
+      84,
+      95
+     ],
+     "anchor": [
+      42,
+      92
+     ],
+     "radius": 10,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       164,
+       319,
+       79,
+       14
+      ],
+      "anchor": [
+       37,
+       5
+      ]
+     }
+    },
+    "podium": {
+     "rect": [
+      88,
+      128,
+      295,
+      87
+     ],
+     "anchor": [
+      147,
+      39
+     ],
+     "radius": 0,
+     "layer": "ground",
+     "shadow": {
+      "rect": [
+       34,
+       225,
+       303,
+       63
+      ],
+      "anchor": [
+       145,
+       17
+      ]
+     }
+    }
+   }
+  },
+  "1": {
+   "atlas": "props_1.png",
+   "props": {
+    "tree_a": {
+     "rect": [
+      191,
+      2,
+      89,
+      122
+     ],
+     "anchor": [
+      45,
+      113
+     ],
+     "radius": 28,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       223,
+       142,
+       71,
+       25
+      ],
+      "anchor": [
+       30,
+       14
+      ]
+     }
+    },
+    "tree_b": {
+     "rect": [
+      2,
+      2,
+      61,
+      138
+     ],
+     "anchor": [
+      30,
+      130
+     ],
+     "radius": 24,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       394,
+       142,
+       55,
+       21
+      ],
+      "anchor": [
+       21,
+       12
+      ]
+     }
+    },
+    "bush": {
+     "rect": [
+      2,
+      142,
+      50,
+      37
+     ],
+     "anchor": [
+      25,
+      33
+     ],
+     "radius": 22,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       2,
+       181,
+       51,
+       17
+      ],
+      "anchor": [
+       22,
+       9
+      ]
+     }
+    },
+    "rock_a": {
+     "rect": [
+      112,
+      142,
+      44,
+      27
+     ],
+     "anchor": [
+      21,
+      24
+     ],
+     "radius": 20,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       55,
+       181,
+       47,
+       15
+      ],
+      "anchor": [
+       20,
+       8
+      ]
+     }
+    },
+    "rock_b": {
+     "rect": [
+      451,
+      142,
+      35,
+      19
+     ],
+     "anchor": [
+      18,
+      16
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       104,
+       181,
+       39,
+       13
+      ],
+      "anchor": [
+       17,
+       7
+      ]
+     }
+    },
+    "stump": {
+     "rect": [
+      158,
+      142,
+      27,
+      27
+     ],
+     "anchor": [
+      14,
+      20
+     ],
+     "radius": 12,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       145,
+       181,
+       31,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "flowers": {
+     "rect": [
+      296,
+      142,
+      23,
+      23
+     ],
+     "anchor": [
+      11,
+      20
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       379,
+       181,
+       25,
+       9
+      ],
+      "anchor": [
+       10,
+       5
+      ]
+     }
+    },
+    "fence": {
+     "rect": [
+      54,
+      142,
+      56,
+      28
+     ],
+     "anchor": [
+      28,
+      25
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       252,
+       181,
+       57,
+       11
+      ],
+      "anchor": [
+       26,
+       6
+      ]
+     }
+    },
+    "lantern": {
+     "rect": [
+      382,
+      2,
+      16,
+      63
+     ],
+     "anchor": [
+      8,
+      60
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       406,
+       181,
+       21,
+       9
+      ],
+      "anchor": [
+       8,
+       4
+      ]
+     }
+    },
+    "pillar": {
+     "rect": [
+      282,
+      2,
+      30,
+      73
+     ],
+     "anchor": [
+      15,
+      69
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       178,
+       181,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pillar_broken": {
+     "rect": [
+      400,
+      2,
+      30,
+      63
+     ],
+     "anchor": [
+      15,
+      59
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       215,
+       181,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pad": {
+     "rect": [
+      314,
+      2,
+      66,
+      64
+     ],
+     "anchor": [
+      33,
+      30
+     ],
+     "radius": 0,
+     "layer": "ground",
+     "shadow": {
+      "rect": [
+       321,
+       142,
+       71,
+       23
+      ],
+      "anchor": [
+       33,
+       6
+      ]
+     }
+    },
+    "signpost": {
+     "rect": [
+      432,
+      2,
+      36,
+      42
+     ],
+     "anchor": [
+      15,
+      39
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       429,
+       181,
+       21,
+       9
+      ],
+      "anchor": [
+       7,
+       5
+      ]
+     }
+    },
+    "mushroom": {
+     "rect": [
+      187,
+      142,
+      34,
+      26
+     ],
+     "anchor": [
+      16,
+      22
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       311,
+       181,
+       33,
+       11
+      ],
+      "anchor": [
+       14,
+       6
+      ]
+     }
+    },
+    "plaza_center": {
+     "rect": [
+      65,
+      2,
+      124,
+      124
+     ],
+     "anchor": [
+      62,
+      62
+     ],
+     "radius": 0,
+     "layer": "ground"
+    },
+    "crystal": {
+     "rect": [
+      470,
+      2,
+      28,
+      40
+     ],
+     "anchor": [
+      13,
+      37
+     ],
+     "radius": 12,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       346,
+       181,
+       31,
+       11
+      ],
+      "anchor": [
+       12,
+       6
+      ]
+     }
+    }
+   }
+  },
+  "2": {
+   "atlas": "props_2.png",
+   "props": {
+    "tree_a": {
+     "rect": [
+      192,
+      2,
+      89,
+      122
+     ],
+     "anchor": [
+      45,
+      113
+     ],
+     "radius": 28,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       223,
+       142,
+       71,
+       25
+      ],
+      "anchor": [
+       30,
+       14
+      ]
+     }
+    },
+    "tree_b": {
+     "rect": [
+      2,
+      2,
+      62,
+      138
+     ],
+     "anchor": [
+      31,
+      130
+     ],
+     "radius": 24,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       397,
+       142,
+       55,
+       21
+      ],
+      "anchor": [
+       21,
+       12
+      ]
+     }
+    },
+    "bush": {
+     "rect": [
+      2,
+      142,
+      50,
+      37
+     ],
+     "anchor": [
+      25,
+      33
+     ],
+     "radius": 22,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       2,
+       181,
+       51,
+       17
+      ],
+      "anchor": [
+       22,
+       9
+      ]
+     }
+    },
+    "rock_a": {
+     "rect": [
+      112,
+      142,
+      44,
+      27
+     ],
+     "anchor": [
+      21,
+      24
+     ],
+     "radius": 20,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       55,
+       181,
+       47,
+       15
+      ],
+      "anchor": [
+       20,
+       8
+      ]
+     }
+    },
+    "rock_b": {
+     "rect": [
+      454,
+      142,
+      35,
+      19
+     ],
+     "anchor": [
+      18,
+      16
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       104,
+       181,
+       39,
+       13
+      ],
+      "anchor": [
+       17,
+       7
+      ]
+     }
+    },
+    "stump": {
+     "rect": [
+      158,
+      142,
+      27,
+      27
+     ],
+     "anchor": [
+      14,
+      20
+     ],
+     "radius": 12,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       145,
+       181,
+       31,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "flowers": {
+     "rect": [
+      296,
+      142,
+      26,
+      23
+     ],
+     "anchor": [
+      13,
+      20
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       346,
+       181,
+       25,
+       9
+      ],
+      "anchor": [
+       10,
+       5
+      ]
+     }
+    },
+    "fence": {
+     "rect": [
+      54,
+      142,
+      56,
+      28
+     ],
+     "anchor": [
+      28,
+      25
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       252,
+       181,
+       57,
+       11
+      ],
+      "anchor": [
+       26,
+       6
+      ]
+     }
+    },
+    "lantern": {
+     "rect": [
+      411,
+      2,
+      16,
+      63
+     ],
+     "anchor": [
+      8,
+      60
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       373,
+       181,
+       21,
+       9
+      ],
+      "anchor": [
+       8,
+       4
+      ]
+     }
+    },
+    "pillar": {
+     "rect": [
+      311,
+      2,
+      30,
+      73
+     ],
+     "anchor": [
+      15,
+      69
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       178,
+       181,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pillar_broken": {
+     "rect": [
+      429,
+      2,
+      30,
+      62
+     ],
+     "anchor": [
+      15,
+      59
+     ],
+     "radius": 14,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       215,
+       181,
+       35,
+       13
+      ],
+      "anchor": [
+       12,
+       7
+      ]
+     }
+    },
+    "pad": {
+     "rect": [
+      343,
+      2,
+      66,
+      64
+     ],
+     "anchor": [
+      33,
+      30
+     ],
+     "radius": 0,
+     "layer": "ground",
+     "shadow": {
+      "rect": [
+       324,
+       142,
+       71,
+       23
+      ],
+      "anchor": [
+       33,
+       6
+      ]
+     }
+    },
+    "signpost": {
+     "rect": [
+      461,
+      2,
+      36,
+      42
+     ],
+     "anchor": [
+      15,
+      39
+     ],
+     "radius": 8,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       396,
+       181,
+       21,
+       9
+      ],
+      "anchor": [
+       7,
+       5
+      ]
+     }
+    },
+    "mushroom": {
+     "rect": [
+      187,
+      142,
+      34,
+      26
+     ],
+     "anchor": [
+      16,
+      22
+     ],
+     "radius": 0,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       311,
+       181,
+       33,
+       11
+      ],
+      "anchor": [
+       14,
+       6
+      ]
+     }
+    },
+    "plaza_center": {
+     "rect": [
+      66,
+      2,
+      124,
+      124
+     ],
+     "anchor": [
+      62,
+      62
+     ],
+     "radius": 0,
+     "layer": "ground"
+    },
+    "banner": {
+     "rect": [
+      283,
+      2,
+      26,
+      79
+     ],
+     "anchor": [
+      6,
+      76
+     ],
+     "radius": 6,
+     "layer": "ysort",
+     "shadow": {
+      "rect": [
+       419,
+       181,
+       27,
+       9
+      ],
+      "anchor": [
+       7,
+       4
+      ]
+     }
+    }
+   }
+  }
+ },
+ "doc": "rect=[x,y,w,h] in props_<b>.png; anchor=[x,y] foot point inside the sprite (draw at foot_pos - anchor); radius=collision circle centred on the foot point (0 = walk-through decor); layer 'ground' = draw in the ground pass (no y-sort), 'ysort' = y-sort by foot y; shadow = flat contact shadow sprite, draw in the ground pass at foot_pos - shadow.anchor before any y-sorted sprite."
+}
