@@ -26,12 +26,20 @@ var _bottom_nav: Panel
 var _tab_buttons: Dictionary = {}
 var _tab_badges: Dictionary = {}
 
+var _vfx_warm_tick: int = 0
+
 func _ready() -> void:
-	BunnyUI.preload_all_vfx()
 	_build_persistent_chrome()
 	GameState.state_changed.connect(_refresh_chrome)
 	_switch_to("hub")
 	_refresh_chrome()
+
+func _process(_delta: float) -> void:
+	_vfx_warm_tick += 1
+	if _vfx_warm_tick < 8 or (_vfx_warm_tick % 5) != 0:
+		return
+	if not BunnyUI.preload_one_vfx():
+		set_process(false)
 
 func _make_small_btn(txt: String, bg: Color, hover_bg: Color, col: Color = Color("#fffef8")) -> Button:
 	var b := BunnyUI.make_button(txt, bg, hover_bg, 12, col, true)

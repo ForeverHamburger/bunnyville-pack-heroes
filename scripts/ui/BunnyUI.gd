@@ -234,6 +234,17 @@ static func _ensure_vfx_loaded() -> void:
 	if typeof(parsed) == TYPE_DICTIONARY:
 		_vfx_manifest = parsed
 
+static func preload_one_vfx() -> bool:
+	_ensure_vfx_loaded()
+	for key in _vfx_manifest.keys():
+		if not _vfx_textures.has(key):
+			var info: Dictionary = _vfx_manifest[key]
+			var tex: Texture2D = load(String(info["path"]))
+			if tex != null:
+				_vfx_textures[key] = tex
+			return true
+	return false
+
 static func preload_all_vfx() -> void:
 	_ensure_vfx_loaded()
 	for key in _vfx_manifest.keys():
