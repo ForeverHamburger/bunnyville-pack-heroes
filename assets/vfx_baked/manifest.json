@@ -166,5 +166,41 @@
     "ox": 44.0,
     "oy": 76.0,
     "scale_mul": 1.0
+  },
+  "impacts/crit-hit": {
+    "path": "res://assets/vfx_baked/impacts__crit-hit.png",
+    "n": 15,
+    "cols": 4,
+    "rows": 4,
+    "fps": 15.0,
+    "w": 108,
+    "h": 68,
+    "ox": 42.0,
+    "oy": 53.0,
+    "scale_mul": 2.0
+  },
+  "impacts/ground-slam": {
+    "path": "res://assets/vfx_baked/impacts__ground-slam.png",
+    "n": 15,
+    "cols": 4,
+    "rows": 4,
+    "fps": 10.0,
+    "w": 144,
+    "h": 104,
+    "ox": 72.0,
+    "oy": 82.0,
+    "scale_mul": 2.0
+  },
+  "impacts/hit-spark": {
+    "path": "res://assets/vfx_baked/impacts__hit-spark.png",
+    "n": 16,
+    "cols": 4,
+    "rows": 4,
+    "fps": 30.0,
+    "w": 136,
+    "h": 80,
+    "ox": 44.0,
+    "oy": 64.0,
+    "scale_mul": 1.0
   }
 }

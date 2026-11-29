@@ -200,14 +200,14 @@ func _build_ui() -> void:
 	_insp_portrait_rect.texture = _insp_portrait_atlas
 	_insp_portrait_box.add_child(_insp_portrait_rect)
 
-	# Node Type Badge Pill (★ 英雄机制觉醒 vs ❖ 星空祝福)
+	# Node Type Badge Pill (★ 英雄机制觉醒 vs ◆ 星空祝福)
 	_insp_type_pill = Panel.new()
 	_insp_type_pill.position = Vector2(16.0, 12.0)
 	_insp_type_pill.size = Vector2(126.0, 24.0)
 	_insp_type_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(BunnyUI.SKY, BunnyUI.INK, 9))
 	_insp_panel.add_child(_insp_type_pill)
 
-	_insp_type_lbl = BunnyUI.make_label("❖ 星空祝福", 12, Color("#fffef8"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
+	_insp_type_lbl = BunnyUI.make_label("◆ 星空祝福", 12, Color("#fffef8"), HORIZONTAL_ALIGNMENT_CENTER, 2, BunnyUI.INK)
 	_insp_type_lbl.position = Vector2(4.0, 2.0)
 	_insp_type_lbl.size = Vector2(118.0, 18.0)
 	_insp_type_pill.add_child(_insp_type_lbl)
@@ -517,7 +517,7 @@ func _refresh_inspector() -> void:
 		_insp_type_pill.size = Vector2(110.0, 24.0)
 		_insp_type_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(BunnyUI.SKY, BunnyUI.INK, 9))
 		_insp_type_lbl.size = Vector2(102.0, 18.0)
-		_insp_type_lbl.text = "❖ 星空祝福"
+		_insp_type_lbl.text = "◆ 星空祝福"
 		_insp_hero_tag.visible = false
 
 		_lbl_title.position = Vector2(16.0, 38.0)
@@ -662,10 +662,10 @@ func _draw_map() -> void:
 
 	# 5. Branch Compass Titles in World Space
 	var branches: Array[Dictionary] = [
-		{ "txt": "❖ 时光星轨 · 微风与极霜", "pos": Vector2(0.0, -364.0), "col": Color("#8ce0ff") },
-		{ "txt": "❖ 战意星轨 · 旋风与熔岩", "pos": Vector2(365.0, -206.0), "col": Color("#ffb08a") },
-		{ "txt": "❖ 财富星轨 · 磁核与圣光", "pos": Vector2(0.0, 488.0), "col": Color("#ffe285") },
-		{ "txt": "❖ 星运星轨 · 影刃与天命", "pos": Vector2(-365.0, -206.0), "col": Color("#f5a6d8") },
+		{ "txt": "◆ 时光星轨 · 微风与极霜", "pos": Vector2(0.0, -364.0), "col": Color("#8ce0ff") },
+		{ "txt": "◆ 战意星轨 · 旋风与熔岩", "pos": Vector2(365.0, -206.0), "col": Color("#ffb08a") },
+		{ "txt": "◆ 财富星轨 · 磁核与圣光", "pos": Vector2(0.0, 488.0), "col": Color("#ffe285") },
+		{ "txt": "◆ 星运星轨 · 影刃与天命", "pos": Vector2(-365.0, -206.0), "col": Color("#f5a6d8") },
 	]
 	for br in branches:
 		var bp := origin + Vector2(br["pos"])

@@ -73,29 +73,27 @@ func _draw() -> void:
 		for i in range(_trail.size()):
 			var rel := _trail[i] - position
 			var frac := float(i + 1) / float(_trail.size())
-			var sz := 3.0 + frac * 5.0
-			draw_rect(Rect2(rel.x - sz * 0.5, rel.y - sz * 0.5, sz, sz), Color(tcol.r, tcol.g, tcol.b, frac * 0.55))
+			var sz := 6.0 if frac > 0.5 else 3.0
+			draw_rect(Rect2(floorf(rel.x / 3.0) * 3.0, floorf(rel.y / 3.0) * 3.0, sz, sz), Color(tcol.r, tcol.g, tcol.b, frac * 0.62))
 
-	# Ground shadow shrinks with bounce height
-	var sh_r := maxf(3.0, 7.5 - z_height * 0.08)
-	draw_set_transform(Vector2(0.0, 6.0), 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, sh_r, Color(0.18, 0.32, 0.14, 0.32))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Stepped pixel ground shadow shrinking with bounce height
+	var sh_w := 12.0 if z_height < 14.0 else 6.0
+	draw_rect(Rect2(-sh_w * 0.5, 6.0, sh_w, 3.0), Color(0.14, 0.24, 0.12, 0.36))
 
-	var y := -z_height
+	var y := floorf((-z_height) / 3.0) * 3.0
 	if kind == "coin":
-		var w := maxf(4.0, absf(cos(spin)) * 14.0)
-		draw_rect(Rect2(-w * 0.5 - 2.0, y - 9.0, w + 4.0, 18.0), Color("#3d261c"))
-		draw_rect(Rect2(-w * 0.5, y - 7.0, w, 14.0), Color("#ffca4b"))
-		if w > 7.0:
-			draw_rect(Rect2(-1.5, y - 4.0, 3.0, 8.0), Color("#fff9d6"))
+		var w := 12.0 if absf(cos(spin)) > 0.55 else 6.0
+		draw_rect(Rect2(-w * 0.5 - 3.0, y - 9.0, w + 6.0, 18.0), Color("#2b1812"))
+		draw_rect(Rect2(-w * 0.5, y - 6.0, w, 12.0), Color("#f5b62e"))
+		draw_rect(Rect2(-w * 0.5, y - 6.0, w, 3.0), Color("#fff28c"))
+		if w >= 12.0:
+			draw_rect(Rect2(-3.0, y - 3.0, 3.0, 6.0), Color("#fffef0"))
 	else:
-		var pts := PackedVector2Array([
-			Vector2(0.0, y - 10.0),
-			Vector2(7.5, y),
-			Vector2(0.0, y + 10.0),
-			Vector2(-7.5, y),
-		])
-		draw_colored_polygon(pts, Color("#4ec5ff"))
-		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("#3d261c"), 2.0)
-		draw_rect(Rect2(-2.0, y - 4.0, 4.0, 4.0), Color("#e6fbff"))
+		# Stepped pixel Dewdrop Crystal diamond!
+		draw_rect(Rect2(-3.0, y - 12.0, 6.0, 24.0), Color("#2b1812"))
+		draw_rect(Rect2(-6.0, y - 9.0, 12.0, 18.0), Color("#2b1812"))
+		draw_rect(Rect2(-9.0, y - 6.0, 18.0, 12.0), Color("#2b1812"))
+		draw_rect(Rect2(-3.0, y - 9.0, 6.0, 18.0), Color("#32b2f5"))
+		draw_rect(Rect2(-6.0, y - 6.0, 12.0, 12.0), Color("#32b2f5"))
+		draw_rect(Rect2(-3.0, y - 6.0, 3.0, 6.0), Color("#d9f9ff"))
+		draw_rect(Rect2(0.0, y, 3.0, 6.0), Color("#1d7cc4"))

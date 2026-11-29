@@ -246,35 +246,53 @@ func take_damage(amount: int, from_pos: Vector2) -> bool:
 	return false
 
 func _draw() -> void:
-	# Boss Jump-Slam Warning Ring on Ground!
+	# Stepped Pixel Boss Jump-Slam Warning Ring on Ground!
 	if is_boss and (_boss_state == 1 or _boss_state == 2):
 		var pulse := 1.0 - clampf(_boss_timer / 0.72, 0.0, 1.0) if _boss_state == 1 else 1.0
 		var wr := 126.0
-		draw_circle(Vector2.ZERO, wr * (0.35 + pulse * 0.65), Color(0.96, 0.32, 0.24, 0.20))
-		draw_arc(Vector2.ZERO, wr, 0.0, TAU, 36, Color(1.0, 0.38, 0.25, 0.85), 4.0)
+		var fill_r := floorf((wr * (0.35 + pulse * 0.65)) / 4.0) * 4.0
+		var rows := int(wr / 6.0)
+		for ri in range(-rows, rows + 1):
+			var yn := float(ri) / maxf(1.0, float(rows))
+			var hw := floorf((wr * sqrt(maxf(0.0, 1.0 - yn * yn))) / 4.0) * 4.0
+			var yy := float(ri) * 6.0
+			if absf(yy) <= fill_r:
+				var fhw := floorf((fill_r * sqrt(maxf(0.0, 1.0 - (yy / maxf(4.0, fill_r)) * (yy / maxf(4.0, fill_r))))) / 4.0) * 4.0
+				if fhw >= 4.0:
+					draw_rect(Rect2(-fhw, yy, fhw * 2.0, 6.0), Color(0.98, 0.30, 0.22, 0.22))
+			if hw >= 4.0:
+				if abs(ri) == rows:
+					draw_rect(Rect2(-hw, yy, hw * 2.0, 6.0), Color(1.0, 0.38, 0.24, 0.88))
+				else:
+					draw_rect(Rect2(-hw, yy, 6.0, 6.0), Color(1.0, 0.38, 0.24, 0.88))
+					draw_rect(Rect2(hw - 6.0, yy, 6.0, 6.0), Color(1.0, 0.38, 0.24, 0.88))
 
-	# Height-reactive cozy ground shadow
+	# Height-reactive stepped pixel ground shadow (zero smooth vector ellipses!)
 	var airborne := (_cur_frame == 1 or _cur_frame == 2) or _boss_jump_z > 8.0
 	var sh_scale := clampf(1.0 - _boss_jump_z * 0.005, 0.55, 1.0) * (0.84 if airborne else 1.0)
-	var shadow_col := Color(1.0, 0.82, 0.3, 0.45) if is_mimic else Color(0.18, 0.32, 0.14, 0.38 if not airborne else 0.25)
-	draw_set_transform(Vector2(0.0, 56.0 if is_boss else 23.0), 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, radius * 0.94 * sh_scale, shadow_col)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var shadow_col := Color(1.0, 0.82, 0.30, 0.48) if is_mimic else Color(0.14, 0.24, 0.12, 0.40 if not airborne else 0.26)
+	var sy := 56.0 if is_boss else 24.0
+	var sw := floorf((radius * 1.85 * sh_scale) / 3.0) * 3.0
+	draw_rect(Rect2(-sw * 0.5 + 6.0, sy - 6.0, maxf(6.0, sw - 12.0), 3.0), shadow_col)
+	draw_rect(Rect2(-sw * 0.5, sy - 3.0, sw, 6.0), shadow_col)
+	draw_rect(Rect2(-sw * 0.5 + 6.0, sy + 3.0, maxf(6.0, sw - 12.0), 3.0), shadow_col)
 
 	# Pixel frost crystal brackets when slowed
 	if slow_timer > 0.0:
-		var r := radius * 0.85
-		draw_rect(Rect2(-r, -r * 0.5, 6.0, 14.0), Color("#7ce8ff", 0.82))
-		draw_rect(Rect2(r - 6.0, -r * 0.4, 6.0, 12.0), Color("#7ce8ff", 0.82))
-		draw_rect(Rect2(-8.0, 12.0, 16.0, 6.0), Color("#d6f9ff", 0.85))
+		var r := floorf((radius * 0.85) / 3.0) * 3.0
+		draw_rect(Rect2(-r, -r * 0.5, 6.0, 15.0), Color("#7ce8ff", 0.85))
+		draw_rect(Rect2(r - 6.0, -r * 0.4, 6.0, 12.0), Color("#7ce8ff", 0.85))
+		draw_rect(Rect2(-9.0, 12.0, 18.0, 6.0), Color("#d6f9ff", 0.88))
 
-	# Normal / Elite HP bar (Boss has its own huge HUD bar at top of screen!)
+	# Crisp pixel HP bar (Boss has its own huge 9-slice HUD bar at top of screen!)
 	if not is_boss and (hp < max_hp or is_elite):
-		var bw := 52.0 if is_elite else 38.0
+		var bw := 54.0 if is_elite else 39.0
 		var bx := -bw * 0.5
-		var by := -40.0
-		draw_rect(Rect2(bx - 2.0, by - 2.0, bw + 4.0, 8.0), Color("#3d261c"))
-		draw_rect(Rect2(bx, by, bw, 4.0), Color("#f6ead2"))
+		var by := -42.0
+		draw_rect(Rect2(bx - 3.0, by - 3.0, bw + 6.0, 12.0), Color("#2b1812"))
+		draw_rect(Rect2(bx, by, bw, 6.0), Color("#f6ead2"))
 		var ratio := clampf(float(hp) / float(max_hp), 0.0, 1.0)
-		var fill_col := Color("#ffca4b") if is_mimic else Color("#f06565")
-		draw_rect(Rect2(bx, by, ceilf(bw * ratio), 4.0), fill_col)
+		var fill_col := Color("#ffca4b") if is_mimic else Color("#eb4d55")
+		var fw := ceilf((bw * ratio) / 3.0) * 3.0
+		draw_rect(Rect2(bx, by, minf(bw, fw), 6.0), fill_col)
+		draw_rect(Rect2(bx, by, minf(bw, fw), 3.0), fill_col.lightened(0.25))

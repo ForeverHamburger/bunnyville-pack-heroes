@@ -548,41 +548,43 @@ func _build_thick_card_mesh(w: float, h: float, thick: float, rad: float) -> Arr
 # ==============================================================================
 # BUILD LAYER 4 CUTOUT EMBOSSED FRAME (TRANSPARENT ART WINDOW!) + 3D CARD NODE
 # ==============================================================================
-func _make_style(bg: Color, border: Color, bw: int = 3, radius: int = 12) -> StyleBoxFlat:
+func _make_pixel_box(bg: Color, border: Color, bw: int = 3) -> StyleBoxFlat:
+	# Pure crisp 0-radius stepped pixel box (ZERO smooth anti-aliased rounded corners!)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(0)
 	return sb
 
 func _make_label(txt: String, sz: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, outline_sz: int = 0) -> Label:
 	var l := Label.new()
 	l.text = txt
 	l.horizontal_alignment = align
+	l.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", col)
 	if outline_sz > 0:
-		l.add_theme_color_override("font_outline_color", Color("#382117"))
+		l.add_theme_color_override("font_outline_color", Color("#2b1812"))
 		l.add_theme_constant_override("outline_size", outline_sz)
 	return l
 
-func _add_corner_stud(parent: Node, pos: Vector2, col: Color) -> void:
-	var outer := ColorRect.new()
-	outer.position = pos
-	outer.size = Vector2(7, 7)
-	outer.color = Color("#382117")
-	parent.add_child(outer)
-	var inner := ColorRect.new()
-	inner.position = pos + Vector2(1, 1)
-	inner.size = Vector2(5, 5)
-	inner.color = col
-	parent.add_child(inner)
+func _add_pixel_rect(parent: Node, pos: Vector2, sz: Vector2, col: Color) -> void:
+	var r := ColorRect.new()
+	r.position = pos
+	r.size = sz
+	r.color = col
+	parent.add_child(r)
+
+func _add_corner_gem(parent: Node, pos: Vector2, col: Color) -> void:
+	# Crisp 10x10 pixel diamond corner jewel with specular pixel glint!
+	_add_pixel_rect(parent, pos, Vector2(10, 10), Color("#2b1812"))
+	_add_pixel_rect(parent, pos + Vector2(2, 2), Vector2(6, 6), col)
+	_add_pixel_rect(parent, pos + Vector2(2, 2), Vector2(2, 2), Color("#fffef4"))
 
 func _create_layer4_cutout_frame_vp(pull: Dictionary, pull_res: Dictionary) -> SubViewport:
-	# 304 x 448 embossed card frame with COMPLETELY TRANSPARENT art window at Rect2(27, 53, 250, 187)
-	# so Layers 1 (Multi-Plane Diorama), 2 (Behind-Hero Etched Holo), and 3 (Floating Hero + Cast Shadow)
-	# shine through with true naked-eye 3D shadowbox depth!
+	# 304 x 448 pure stepped pixel-art metallic collector frame with TRANSPARENT window [28..276] x [54..240]
+	# so Layers 1 (Pixel Diorama), 2 (Pixel Holo Foil), and 3 (32x32 Pixel Hero) shine through in 3D!
 	var rkey: String = String(pull["rarity"])
 	var rtheme: Dictionary = GameState.RARITY_THEMES[rkey]
 	var hid: String = String(pull["hero_id"])
@@ -592,113 +594,111 @@ func _create_layer4_cutout_frame_vp(pull: Dictionary, pull_res: Dictionary) -> S
 	var bg_col: Color = Color(rtheme["bg"])
 	var border_col: Color = Color(rtheme["border"])
 	var accent_col: Color = Color(rtheme["color"])
-	var ink := Color("#382117")
+	var ink := Color("#2b1812")
 
 	var vp := SubViewport.new()
 	vp.size = Vector2i(304, 448)
 	vp.transparent_bg = true
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_frame_vp_pool.add_child(vp)
 
-	# 4 opaque parchment-metallic frame slabs surrounding the transparent diorama window [27..277] x [53..240]!
-	var top_bar := ColorRect.new()
-	top_bar.position = Vector2(0, 0); top_bar.size = Vector2(304, 53); top_bar.color = bg_col
-	vp.add_child(top_bar)
+	# 4 opaque parchment-metallic frame slabs surrounding transparent diorama window [28..276] x [54..240]
+	_add_pixel_rect(vp, Vector2(0, 0), Vector2(304, 54), bg_col)
+	_add_pixel_rect(vp, Vector2(0, 240), Vector2(304, 208), bg_col)
+	_add_pixel_rect(vp, Vector2(0, 54), Vector2(28, 186), bg_col)
+	_add_pixel_rect(vp, Vector2(276, 54), Vector2(28, 186), bg_col)
 
-	var bot_bar := ColorRect.new()
-	bot_bar.position = Vector2(0, 240); bot_bar.size = Vector2(304, 208); bot_bar.color = bg_col
-	vp.add_child(bot_bar)
-
-	var left_bar := ColorRect.new()
-	left_bar.position = Vector2(0, 53); left_bar.size = Vector2(27, 187); left_bar.color = bg_col
-	vp.add_child(left_bar)
-
-	var right_bar := ColorRect.new()
-	right_bar.position = Vector2(277, 53); right_bar.size = Vector2(27, 187); right_bar.color = bg_col
-	vp.add_child(right_bar)
-
-	# Double embossed metallic outer border frame (hollow interior!)
+	# Stepped 3-layer pixel metallic outer border (metallic trim -> cocoa ink -> bright top/left bevel!)
 	var outer_ring := Panel.new()
 	outer_ring.position = Vector2(0, 0); outer_ring.size = Vector2(304, 448)
-	outer_ring.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), border_col, 10, 20))
+	outer_ring.add_theme_stylebox_override("panel", _make_pixel_box(Color(0, 0, 0, 0), border_col, 10))
 	vp.add_child(outer_ring)
+
+	# Crisp top-left pixel metallic shine highlight & bottom-right bevel shadow
+	_add_pixel_rect(vp, Vector2(2, 2), Vector2(300, 3), border_col.lightened(0.40))
+	_add_pixel_rect(vp, Vector2(2, 2), Vector2(3, 444), border_col.lightened(0.32))
+	_add_pixel_rect(vp, Vector2(2, 443), Vector2(300, 3), border_col.darkened(0.32))
+	_add_pixel_rect(vp, Vector2(299, 2), Vector2(3, 444), border_col.darkened(0.28))
 
 	var ink_ring := Panel.new()
 	ink_ring.position = Vector2(10, 10); ink_ring.size = Vector2(284, 428)
-	ink_ring.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), ink, 2, 14))
+	ink_ring.add_theme_stylebox_override("panel", _make_pixel_box(Color(0, 0, 0, 0), ink, 3))
 	vp.add_child(ink_ring)
 
 	var trim_ring := Panel.new()
 	trim_ring.position = Vector2(13, 13); trim_ring.size = Vector2(278, 422)
-	trim_ring.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), border_col.lightened(0.28), 2, 12))
+	trim_ring.add_theme_stylebox_override("panel", _make_pixel_box(Color(0, 0, 0, 0), border_col.lightened(0.30), 2))
 	vp.add_child(trim_ring)
 
-	# 4 embossed gold/rarity pixel corner rivets
-	var stud_col := Color("#ffe074") if rkey == "legendary" else border_col.lightened(0.32)
-	_add_corner_stud(vp, Vector2(15, 15), stud_col)
-	_add_corner_stud(vp, Vector2(282, 15), stud_col)
-	_add_corner_stud(vp, Vector2(15, 426), stud_col)
-	_add_corner_stud(vp, Vector2(282, 426), stud_col)
+	# 4 stepped pixel corner gems!
+	var gem_col := Color("#ffe066") if rkey == "legendary" else border_col.lightened(0.35)
+	_add_corner_gem(vp, Vector2(14, 14), gem_col)
+	_add_corner_gem(vp, Vector2(280, 14), gem_col)
+	_add_corner_gem(vp, Vector2(14, 424), gem_col)
+	_add_corner_gem(vp, Vector2(280, 424), gem_col)
 
-	# Double-beveled metallic rim around the transparent 3D diorama shadowbox window!
+	# Double-beveled stepped pixel metallic bezel around transparent 3D diorama window!
 	var win_gold := Panel.new()
-	win_gold.position = Vector2(22, 48); win_gold.size = Vector2(260, 197)
-	win_gold.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), border_col, 4, 12))
+	win_gold.position = Vector2(22, 48); win_gold.size = Vector2(260, 198)
+	win_gold.add_theme_stylebox_override("panel", _make_pixel_box(Color(0, 0, 0, 0), border_col, 4))
 	vp.add_child(win_gold)
 
 	var win_rim := Panel.new()
-	win_rim.position = Vector2(25, 51); win_rim.size = Vector2(254, 191)
-	win_rim.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), ink, 3, 9))
+	win_rim.position = Vector2(26, 52); win_rim.size = Vector2(252, 190)
+	win_rim.add_theme_stylebox_override("panel", _make_pixel_box(Color(0, 0, 0, 0), ink, 3))
 	vp.add_child(win_rim)
 
-	# Header: Rarity Emblem Pill & Collector Number
+	# Header: Stepped Pixel Rarity Banner & Collector Serial Number
 	var rpill := Panel.new()
-	rpill.position = Vector2(26, 18); rpill.size = Vector2(114, 25)
-	rpill.add_theme_stylebox_override("panel", _make_style(accent_col, ink, 2, 10))
+	rpill.position = Vector2(28, 18); rpill.size = Vector2(114, 24)
+	rpill.add_theme_stylebox_override("panel", _make_pixel_box(accent_col, ink, 2))
 	vp.add_child(rpill)
+	_add_pixel_rect(rpill, Vector2(2, 2), Vector2(110, 2), accent_col.lightened(0.36))
 
-	var rlbl := _make_label("❖ %s ❖" % String(rtheme["label"]), 14, Color("#fffef8"), HORIZONTAL_ALIGNMENT_CENTER, 2)
-	rlbl.position = Vector2(2, 2); rlbl.size = Vector2(110, 21)
+	var rlbl := _make_label("◆ %s ◆" % String(rtheme["label"]), 12, Color("#fffef8"), HORIZONTAL_ALIGNMENT_CENTER, 2)
+	rlbl.position = Vector2(2, 4); rlbl.size = Vector2(110, 18)
 	rpill.add_child(rlbl)
 
-	var nlbl := _make_label("#00%d / 006" % card_num, 13, Color("#6b4934"), HORIZONTAL_ALIGNMENT_RIGHT)
-	nlbl.position = Vector2(156, 21); nlbl.size = Vector2(120, 20)
+	var nlbl := _make_label("NO.0%d / 06" % card_num, 12, Color("#6b4934"), HORIZONTAL_ALIGNMENT_RIGHT)
+	nlbl.position = Vector2(154, 22); nlbl.size = Vector2(120, 18)
 	vp.add_child(nlbl)
 
-	# Hero Nameplate, Title & Gleaming Stars
-	var nm := _make_label(String(hdef["name"]), 24, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	nm.position = Vector2(16, 245); nm.size = Vector2(272, 31)
+	# Hero Nameplate, Title & Gleaming Pixel Stars
+	var nm := _make_label(String(hdef["name"]), 22, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	nm.position = Vector2(16, 248); nm.size = Vector2(272, 28)
 	vp.add_child(nm)
 
-	var ttl := _make_label("· %s ·" % String(hdef["title"]), 13, Color("#6b4934"), HORIZONTAL_ALIGNMENT_CENTER)
-	ttl.position = Vector2(16, 275); ttl.size = Vector2(272, 18)
+	var ttl := _make_label("· %s ·" % String(hdef["title"]), 12, Color("#6b4934"), HORIZONTAL_ALIGNMENT_CENTER)
+	ttl.position = Vector2(16, 276); ttl.size = Vector2(272, 16)
 	vp.add_child(ttl)
 
-	var st_lbl := _make_label("★".repeat(stars) + "☆".repeat(maxi(0, GameState.MAX_STARS - stars)), 19, Color("#f0b132"), HORIZONTAL_ALIGNMENT_CENTER, 3)
-	st_lbl.position = Vector2(16, 293); st_lbl.size = Vector2(272, 26)
+	var star_str := ("★ ".repeat(stars) + "☆ ".repeat(maxi(0, GameState.MAX_STARS - stars))).strip_edges()
+	var st_lbl := _make_label(star_str, 16, Color("#f2b629"), HORIZONTAL_ALIGNMENT_CENTER, 2)
+	st_lbl.position = Vector2(16, 296); st_lbl.size = Vector2(272, 22)
 	vp.add_child(st_lbl)
 
-	# Inset Sephiria Parchment Skill Box
+	# Inset Stepped Pixel Parchment Skill Box
 	var sbox := Panel.new()
-	sbox.position = Vector2(21, 323); sbox.size = Vector2(262, 102)
-	sbox.add_theme_stylebox_override("panel", _make_style(Color("#fffdf4"), Color("#b89564"), 2, 10))
+	sbox.position = Vector2(22, 322); sbox.size = Vector2(260, 100)
+	sbox.add_theme_stylebox_override("panel", _make_pixel_box(Color("#fffdf2"), ink, 2))
 	vp.add_child(sbox)
+	_add_pixel_rect(sbox, Vector2(2, 2), Vector2(256, 3), Color("#e6d2aa"))
+	_add_pixel_rect(sbox, Vector2(2, 2), Vector2(3, 96), Color("#e6d2aa"))
 
-	var sk_name := _make_label("❖ 招牌技 · %s" % String(hdef["skill"]), 14, ink)
-	sk_name.position = Vector2(10, 6); sk_name.size = Vector2(242, 21)
+	var sk_name := _make_label("◆ 招牌技 · %s" % String(hdef["skill"]), 12, ink)
+	sk_name.position = Vector2(10, 8); sk_name.size = Vector2(240, 18)
 	sbox.add_child(sk_name)
 
-	var div := ColorRect.new()
-	div.position = Vector2(10, 28); div.size = Vector2(242, 2); div.color = Color("#e3cea6")
-	sbox.add_child(div)
+	_add_pixel_rect(sbox, Vector2(10, 28), Vector2(240, 2), Color("#d6bc8c"))
 
 	var sk_desc := _make_label(String(hdef["desc"]), 12, Color("#382117"))
-	sk_desc.position = Vector2(10, 33); sk_desc.size = Vector2(242, 40)
+	sk_desc.position = Vector2(10, 34); sk_desc.size = Vector2(240, 38)
 	sk_desc.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	sbox.add_child(sk_desc)
 
-	var sk_evo := _make_label("★ " + String(hdef["evolve"]), 11, Color("#a85d00"))
-	sk_evo.position = Vector2(10, 77); sk_evo.size = Vector2(242, 20)
+	var sk_evo := _make_label("★ " + String(hdef["evolve"]), 11, Color("#a85600"))
+	sk_evo.position = Vector2(10, 76); sk_evo.size = Vector2(240, 18)
 	sbox.add_child(sk_evo)
 
 	return vp

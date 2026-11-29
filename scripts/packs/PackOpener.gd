@@ -141,7 +141,7 @@ func _build_shop_ui() -> void:
 	_shop_root.add_child(hdr_card)
 	BunnyUI.add_corner_rivets(hdr_card, BunnyUI.GOLD_BRIGHT, 6.0, 4.0)
 
-	var hdr := BunnyUI.make_label("❖ 兔村全息卡包屋 ❖", 22, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var hdr := BunnyUI.make_label("◆ 兔村全息卡包屋 ◆", 22, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	hdr.position = Vector2(12, 4)
 	hdr.size = Vector2(480, 28)
 	hdr_card.add_child(hdr)
@@ -259,12 +259,12 @@ func _build_shop_ui() -> void:
 	_shop_guarantee_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#eaf8e6"), BunnyUI.EMERALD, 10))
 	spot.add_child(_shop_guarantee_pill)
 
-	_shop_pack_guarantee = BunnyUI.make_label("❖ 轻松集齐基础伙伴", 13, Color("#246b2b"), HORIZONTAL_ALIGNMENT_CENTER)
+	_shop_pack_guarantee = BunnyUI.make_label("◆ 轻松集齐基础伙伴", 13, Color("#246b2b"), HORIZONTAL_ALIGNMENT_CENTER)
 	_shop_pack_guarantee.position = Vector2(4, 4)
 	_shop_pack_guarantee.size = Vector2(240, 20)
 	_shop_guarantee_pill.add_child(_shop_pack_guarantee)
 
-	var odds_hdr := BunnyUI.make_label("❖ 实时出货概率 (含星盘幸运加成)", 13, BunnyUI.INK_SOFT)
+	var odds_hdr := BunnyUI.make_label("◆ 实时出货概率 (含星盘幸运加成)", 13, BunnyUI.INK_SOFT)
 	odds_hdr.position = Vector2(rx, 114)
 	odds_hdr.size = Vector2(248, 20)
 	spot.add_child(odds_hdr)
@@ -305,7 +305,7 @@ func _build_shop_ui() -> void:
 	pity_well.add_child(_shop_pity_lbl)
 
 	# Bottom Tactile Action CTAs
-	_shop_buy_btn = BunnyUI.make_button("❖ 购买并撕开卡包 (45 金币)", BunnyUI.GOLD, Color("#f7be45"), 21, Color("#fffef8"), true)
+	_shop_buy_btn = BunnyUI.make_button("◆ 购买并撕开卡包 (45 金币)", BunnyUI.GOLD, Color("#f7be45"), 21, Color("#fffef8"), true)
 	_shop_buy_btn.position = Vector2(20, 720)
 	_shop_buy_btn.size = Vector2(500, 68)
 	_shop_buy_btn.pressed.connect(_on_buy_pack)
@@ -400,7 +400,7 @@ func _build_stage_ui() -> void:
 	ui_front.add_child(st_hdr)
 	BunnyUI.add_corner_rivets(st_hdr, BunnyUI.GOLD_BRIGHT, 6.0, 4.0)
 
-	_stage_title = BunnyUI.make_label("❖ 晨曦兔冠包 ❖", 22, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_stage_title = BunnyUI.make_label("◆ 晨曦兔冠包 ◆", 22, BunnyUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_stage_title.position = Vector2(10, 5)
 	_stage_title.size = Vector2(484, 28)
 	_stage_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -457,7 +457,7 @@ func _build_stage_ui() -> void:
 	_layer_tag_pill.add_child(_layer_tag_lbl)
 
 	# TEAR buttons
-	_tear_skip_btn = BunnyUI.make_button("❖ 直接撕开 3D 铝箔包 ❖", BunnyUI.GOLD, Color("#f7be45"), 20, Color("#fffef8"), true)
+	_tear_skip_btn = BunnyUI.make_button("◆ 直接撕开 3D 铝箔包 ◆", BunnyUI.GOLD, Color("#f7be45"), 20, Color("#fffef8"), true)
 	_tear_skip_btn.position = Vector2(76, 762)
 	_tear_skip_btn.size = Vector2(388, 64)
 	_tear_skip_btn.pressed.connect(_trigger_eject)
@@ -489,7 +489,7 @@ func _build_stage_ui() -> void:
 	ui_front.add_child(_stack_next_btn)
 
 	# SUMMARY buttons
-	_summary_again_btn = BunnyUI.make_button("❖ 再撕一包", BunnyUI.EMERALD, BunnyUI.EMERALD_HI, 20, Color("#fffef8"), true)
+	_summary_again_btn = BunnyUI.make_button("◆ 再撕一包", BunnyUI.EMERALD, BunnyUI.EMERALD_HI, 20, Color("#fffef8"), true)
 	_summary_again_btn.position = Vector2(24, 782)
 	_summary_again_btn.size = Vector2(250, 66)
 	_summary_again_btn.visible = false
@@ -599,15 +599,15 @@ func _refresh_shop() -> void:
 	_shop_pack_sub.text = String(sel_def["sub"])
 	match String(sel_def["id"]):
 		"meadow":
-			_shop_pack_guarantee.text = "❖ 性价比最高 · 快速升星主力"
+			_shop_pack_guarantee.text = "◆ 性价比最高 · 快速升星主力"
 			_shop_pack_guarantee.add_theme_color_override("font_color", Color("#246b2b"))
 			_shop_guarantee_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#eaf8e6"), BunnyUI.EMERALD, 10))
 		"dewdrop":
-			_shop_pack_guarantee.text = "❖ 第 3 张必出【稀有】及以上"
+			_shop_pack_guarantee.text = "◆ 第 3 张必出【稀有】及以上"
 			_shop_pack_guarantee.add_theme_color_override("font_color", Color("#175c8c"))
 			_shop_guarantee_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#e2f4ff"), BunnyUI.SKY, 10))
 		_:
-			_shop_pack_guarantee.text = "❖ 第 3 张必出【史诗】及以上!"
+			_shop_pack_guarantee.text = "◆ 第 3 张必出【史诗】及以上!"
 			_shop_pack_guarantee.add_theme_color_override("font_color", Color("#8a4f00"))
 			_shop_guarantee_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#fff3c9"), BunnyUI.GOLD, 10))
 
@@ -625,7 +625,7 @@ func _refresh_shop() -> void:
 	var can_buy := gold >= sel_cost
 	_shop_buy_btn.disabled = not can_buy
 	if can_buy:
-		_shop_buy_btn.text = "❖ 购买并撕开「%s」(%d 金币)" % [String(sel_def["name"]), sel_cost]
+		_shop_buy_btn.text = "◆ 购买并撕开「%s」(%d 金币)" % [String(sel_def["name"]), sel_cost]
 		_shop_go_battle_btn.visible = false
 	else:
 		_shop_buy_btn.text = "金币不足 (还差 %d 金币)" % [sel_cost - gold]
@@ -663,7 +663,7 @@ func _begin_tear(pack_idx: int) -> void:
 	_main_stage_3d.pack_cap_mesh.rotation = Vector3.ZERO
 	_main_stage_3d.pack_cap_mesh.visible = true
 
-	_stage_title.text = "❖ %s ❖" % String(pdef["name"])
+	_stage_title.text = "◆ %s ◆" % String(pdef["name"])
 	_stage_sub.text = "沿顶部虚线向右划撕开 3D 铝箔顶封 (0%)"
 
 	_tearing = false
@@ -742,7 +742,7 @@ func _trigger_eject() -> void:
 			"life": randf_range(0.55, 1.05),
 		})
 
-	_stage_sub.text = "❖ 铝箔裂开! 3 张 5 层全息厚卡弹出! ❖"
+	_stage_sub.text = "◆ 铝箔裂开! 3 张 5 层全息厚卡弹出! ◆"
 	_set_state(State.EJECTING)
 
 func _enter_stack_mode() -> void:
@@ -771,12 +771,12 @@ func _announce_current_stack_card() -> void:
 	_flip_yaw_cur = 0.0
 	_stack_flip_btn.text = "⇄ 翻看卡背"
 
-	_stage_title.text = "❖ 第 %d / %d 张 · %s ❖" % [_stack_index + 1, cnodes.size(), String(rtheme["label"])]
+	_stage_title.text = "◆ 第 %d / %d 张 · %s ◆" % [_stack_index + 1, cnodes.size(), String(rtheme["label"])]
 	_stage_sub.text = "移动倾斜体验 5 层裸眼 3D 视差 · 划走或点按钮切下一张"
 	_stack_next_btn.text = ("划走看下一张 (%d/%d) →" % [_stack_index + 1, cnodes.size()]) if _stack_index < cnodes.size() - 1 else "查看本包 3 张总览 →"
 
 	if bool(res["is_new"]):
-		_stage_badge_lbl.text = "❖ NEW 解锁新伙伴! ❖"
+		_stage_badge_lbl.text = "◆ NEW 解锁新伙伴! ◆"
 		_stage_badge_lbl.add_theme_color_override("font_color", Color("#b83a74"))
 		_stage_badge_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#ffeef5"), BunnyUI.BERRY, 16))
 		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/feather-burst", Vector2(270.0, 420.0), 2.6, "gold", 1.15, "card_badge_fx")
@@ -830,13 +830,13 @@ func _enter_summary_mode() -> void:
 	_inspect_flip_back = false
 	_inspect_flip_cur = 0.0
 	_set_state(State.SUMMARY)
-	_stage_title.text = "❖ 本包 3 张 5 层全息卡总览 ❖"
+	_stage_title.text = "◆ 本包 3 张 5 层全息卡总览 ◆"
 	_stage_sub.text = "点击任意一张卡可放大 3D 旋转与 5 层视差鉴赏"
 
 	var cost := GameState.get_effective_pack_cost(_selected_pack)
 	var gold := int(GameState.save_data.get("gold", 0))
 	_summary_again_btn.disabled = gold < cost
-	_summary_again_btn.text = "❖ 再撕一包 (%dG)" % cost
+	_summary_again_btn.text = "◆ 再撕一包 (%dG)" % cost
 
 	for i in range(_main_stage_3d.card_nodes.size()):
 		var cn: Dictionary = _main_stage_3d.card_nodes[i]
@@ -858,7 +858,7 @@ func _open_inspect(idx: int) -> void:
 	var cn: Dictionary = _main_stage_3d.card_nodes[idx]
 	var pull: Dictionary = cn["pull"]
 	var rtheme: Dictionary = GameState.RARITY_THEMES[String(pull["rarity"])]
-	_stage_title.text = "❖ 5 层全息鉴赏 · %s ❖" % String(rtheme["label"])
+	_stage_title.text = "◆ 5 层全息鉴赏 · %s ◆" % String(rtheme["label"])
 	_stage_sub.text = "拖动或移动倾斜观赏 5 层视差 · 点击「翻看卡背」查看 3D 金属边"
 	_summary_again_btn.visible = false
 	_summary_done_btn.visible = false
@@ -872,7 +872,7 @@ func _close_inspect() -> void:
 		return
 	_inspect_idx = -1
 	_inspect_flip_back = false
-	_stage_title.text = "❖ 本包 3 张 5 层全息卡总览 ❖"
+	_stage_title.text = "◆ 本包 3 张 5 层全息卡总览 ◆"
 	_stage_sub.text = "点击任意一张卡可放大 3D 旋转与 5 层视差鉴赏"
 	_summary_again_btn.visible = (_state == State.SUMMARY)
 	_summary_done_btn.visible = (_state == State.SUMMARY)

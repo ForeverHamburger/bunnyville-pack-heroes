@@ -113,6 +113,7 @@ const TALENT_DEFS := [
 
 var save_data: Dictionary = {}
 var talent_map: Dictionary = {}
+var selected_stage_idx: int = 0
 
 func _ready() -> void:
 	for t in TALENT_DEFS:

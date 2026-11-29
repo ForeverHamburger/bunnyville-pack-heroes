@@ -278,7 +278,7 @@ func _build_ui() -> void:
 	_insp_mult.size = Vector2(350, 20)
 	insp.add_child(_insp_mult)
 
-	_insp_go_pack = BunnyUI.make_button("❖ 去卡包屋抽卡招募!", BunnyUI.GOLD, Color("#f7be45"), 14, Color("#fffef8"), true)
+	_insp_go_pack = BunnyUI.make_button("◆ 去卡包屋抽卡招募!", BunnyUI.GOLD, Color("#f7be45"), 14, Color("#fffef8"), true)
 	_insp_go_pack.position = Vector2(142, 95)
 	_insp_go_pack.size = Vector2(214, 34)
 	_insp_go_pack.pressed.connect(func() -> void:
@@ -287,7 +287,7 @@ func _build_ui() -> void:
 	)
 	insp.add_child(_insp_go_pack)
 
-	_insp_preview_btn = BunnyUI.make_button("❖ 预览招牌动作与特效", BunnyUI.SKY, BunnyUI.SKY_HI, 13, Color("#fffef8"), true)
+	_insp_preview_btn = BunnyUI.make_button("◆ 预览招牌动作与特效", BunnyUI.SKY, BunnyUI.SKY_HI, 13, Color("#fffef8"), true)
 	_insp_preview_btn.position = Vector2(142, 95)
 	_insp_preview_btn.size = Vector2(214, 34)
 	_insp_preview_btn.pressed.connect(func() -> void:
