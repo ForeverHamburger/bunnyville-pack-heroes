@@ -1,20 +1,27 @@
 class_name PackOpener
 extends Control
 
-## Complete HD (540x960) Holo Foil Booster Pack Shop, Swipe-to-Rip, 3-Card Reveal,
-## and Giant Close-Up 3D Holographic Card Inspector!
+## Complete holo.yashb.xyz-inspired 3D Foil Booster Pack Ripping,
+## Stacked Card-by-Card Swipe Reveal, and Unified SubViewport 3D Holographic Card Viewer!
+## ZERO white-block mosaic bugs — entire card (border, portrait, name, stars, skill)
+## tilts as one true 3D perspective object with physical specular glare & fine stardust!
 
 signal modal_active_changed(active: bool)
 signal request_battle
 
-enum State { SHOP, TEAR, REVEAL }
+enum State { SHOP, TEAR, EJECTING, STACK, SUMMARY }
 
 const VIEW_W := 540.0
 const VIEW_H := 960.0
 const PACK_SRC_W := 220.0
 const PACK_SRC_H := 336.0
-const SEAM_RATIO := 0.16
+const SEAM_RATIO := 0.145
 const HERO_SRC_SIZE := 128.0
+
+# SubViewport padded canvas (400x560) with card body at (48, 56, 304, 448)
+# so dramatic 3D perspective tilts NEVER clip rounded card corners!
+const CARD_VP_W := 400
+const CARD_VP_H := 560
 
 var _state: State = State.SHOP
 var _selected_pack: int = 0
@@ -24,25 +31,38 @@ var _foil_shader: Shader
 var _holo_shader: Shader
 
 var _pointer_pos: Vector2 = Vector2(270.0, 480.0)
-var _tilt: Vector2 = Vector2.ZERO
 var _time: float = 0.0
-
-# Tear state
-var _tearing: bool = false
-var _tear_progress: float = 0.0
-var _last_rip_sfx_p: float = 0.0
-var _tear_burst: bool = false
-var _burst_timer: float = 0.0
-var _cap_offset: Vector2 = Vector2.ZERO
-var _cap_vel: Vector2 = Vector2.ZERO
-var _cap_rot: float = 0.0
 var _shake_t: float = 0.0
 var _confetti: Array[Dictionary] = []
 
-# Reveal state
+# Shop 3D Pack tilt
+var _shop_rot: Vector2 = Vector2.ZERO
+
+# Tear & Eject state
+var _tearing: bool = false
+var _tear_progress: float = 0.0
+var _last_rip_sfx_p: float = 0.0
+var _tear_rot: Vector2 = Vector2.ZERO
+var _eject_t: float = 0.0
+var _cap_fly_pos: Vector2 = Vector2.ZERO
+var _cap_fly_vel: Vector2 = Vector2.ZERO
+var _cap_fly_rot: float = 0.0
+var _best_pack_rarity: String = "common"
+
+# Stacked Cards state (holo.yashb.xyz core interaction!)
 var _rolled_cards: Array[Dictionary] = []
+var _card_entries: Array[Dictionary] = [] # Holds SubViewport, TextureRect, ShaderMaterial, fly-out physics
+var _stack_index: int = 0
+var _dragging_card: bool = false
+var _drag_start_pos: Vector2 = Vector2.ZERO
+var _drag_offset: Vector2 = Vector2.ZERO
+var _drag_vel: Vector2 = Vector2.ZERO
+var _last_drag_pos: Vector2 = Vector2.ZERO
+var _top_card_rot: Vector2 = Vector2.ZERO
+
+# Inspect single card from SUMMARY
 var _inspect_idx: int = -1
-var _inspect_tilt: Vector2 = Vector2.ZERO
+var _inspect_rot: Vector2 = Vector2.ZERO
 
 # UI Containers
 var _shop_root: Control
@@ -59,41 +79,34 @@ var _shop_odds_lbls: Dictionary = {}
 var _shop_buy_btn: Button
 var _shop_go_battle_btn: Button
 
-var _tear_root: Control
-var _tear_title: Label
-var _tear_hint: Label
-var _tear_pack_holder: Control
-var _tear_body_rect: TextureRect
-var _tear_cap_rect: TextureRect
-var _tear_body_mat: ShaderMaterial
-var _tear_cap_mat: ShaderMaterial
-var _tear_peek_card: Panel
+var _stage_root: Control
+var _stage_title: Label
+var _stage_sub: Label
+var _stage_badge_pill: Panel
+var _stage_badge_lbl: Label
+
+# Tear / Eject Pack Visuals
+var _pack_stage: Control
+var _peek_stack_back: Panel
+var _peek_stack_mid: Panel
+var _peek_stack_top: Panel
+var _tear_pack_rect: TextureRect
+var _tear_pack_mat: ShaderMaterial
+var _tear_peel_strip: TextureRect
 var _tear_skip_btn: Button
 var _tear_back_btn: Button
 
-var _reveal_root: Control
-var _reveal_title: Label
-var _reveal_sub: Label
-var _reveal_cards_layer: Control
-var _reveal_card_nodes: Array[Dictionary] = []
-var _reveal_flip_all_btn: Button
-var _reveal_again_btn: Button
-var _reveal_done_btn: Button
-
+# Card Stack & Summary Layer
+var _cards_layer: Control
+var _stack_next_btn: Button
+var _summary_again_btn: Button
+var _summary_done_btn: Button
 var _inspect_backdrop: ColorRect
-var _inspect_card: Panel
-var _inspect_foil_rect: ColorRect
-var _inspect_foil_mat: ShaderMaterial
-var _inspect_hero_rect: TextureRect
-var _inspect_rarity_lbl: Label
-var _inspect_name_lbl: Label
-var _inspect_title_lbl: Label
-var _inspect_stars_lbl: Label
-var _inspect_skill_lbl: Label
-var _inspect_desc_lbl: Label
-var _inspect_evolve_lbl: Label
+var _inspect_card_rect: TextureRect
+var _inspect_card_mat: ShaderMaterial
+var _inspect_close_btn: Button
 
-var _white_tex: ImageTexture
+var _pack_textures: Array[ImageTexture] = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -102,18 +115,24 @@ func _ready() -> void:
 	_heroes_tex = load("res://assets/sprites/heroes_atlas.png")
 	_foil_shader = load("res://shaders/foil_pack.gdshader")
 	_holo_shader = load("res://shaders/holo_card.gdshader")
-
-	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
-	img.fill(Color.WHITE)
-	_white_tex = ImageTexture.create_from_image(img)
+	_build_standalone_pack_textures()
 
 	_build_shop_ui()
-	_build_tear_ui()
-	_build_reveal_ui()
-	_build_inspect_modal()
+	_build_stage_ui()
+	_build_inspect_overlay()
 
 	GameState.state_changed.connect(_refresh_shop)
 	_set_state(State.SHOP)
+
+func _build_standalone_pack_textures() -> void:
+	_pack_textures.clear()
+	var src_img: Image = _packs_tex.get_image()
+	# Pad each 220x336 pack into 282x420 (x=[31..251] => [0.11..0.89], y=[42..378] => [0.10..0.90])
+	for i in range(3):
+		var padded := Image.create(282, 420, false, Image.FORMAT_RGBA8)
+		padded.fill(Color(0, 0, 0, 0))
+		padded.blit_rect(src_img, Rect2i(i * 220, 0, 220, 336), Vector2i(31, 42))
+		_pack_textures.append(ImageTexture.create_from_image(padded))
 
 func _make_style(bg: Color, border: Color, bw: int = 3, radius: int = 10, pad_x: int = 12, pad_y: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -158,6 +177,13 @@ func _make_atlas(tex: Texture2D, region: Rect2) -> AtlasTexture:
 	at.region = region
 	return at
 
+func _rarity_to_tier(rkey: String) -> int:
+	match rkey:
+		"rare": return 1
+		"epic": return 2
+		"legendary": return 3
+		_: return 0
+
 # ==============================================================================
 # BUILD UI: SHOP
 # ==============================================================================
@@ -167,18 +193,16 @@ func _build_shop_ui() -> void:
 	_shop_root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_shop_root)
 
-	# Title header
 	var hdr := _make_label("❖ 兔村全息卡包屋 ❖", 26, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
 	hdr.position = Vector2(20, 100)
 	hdr.size = Vector2(500, 34)
 	_shop_root.add_child(hdr)
 
-	var sub := _make_label("选好卡包后横划锡箔撕开 · 翻卡支持 3D 彩虹全息鉴赏", 14, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
+	var sub := _make_label("3D 立体铝箔撕包 · 叠牌逐张滑动全息把玩", 14, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
 	sub.position = Vector2(20, 134)
 	sub.size = Vector2(500, 22)
 	_shop_root.add_child(sub)
 
-	# 3 Pack Selector Tabs (y: 164..294)
 	for i in range(GameState.PACK_DEFS.size()):
 		var pdef: Dictionary = GameState.PACK_DEFS[i]
 		var btn := Button.new()
@@ -193,9 +217,9 @@ func _build_shop_ui() -> void:
 		_shop_tab_btns.append(btn)
 
 		var mini := TextureRect.new()
-		mini.texture = _make_atlas(_packs_tex, Rect2(float(pdef["idx"]) * PACK_SRC_W, 0.0, PACK_SRC_W, PACK_SRC_H))
 		mini.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mini.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mini.texture = _make_atlas(_packs_tex, Rect2(float(pdef["idx"]) * PACK_SRC_W, 0.0, PACK_SRC_W, PACK_SRC_H))
 		mini.position = Vector2(46, 8)
 		mini.size = Vector2(68, 72)
 		mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,14 +238,12 @@ func _build_shop_ui() -> void:
 		btn.add_child(pr)
 		_shop_tab_prices.append(pr)
 
-	# Spotlight Card Panel (y: 304..702)
 	var spot := Panel.new()
 	spot.position = Vector2(18, 304)
 	spot.size = Vector2(504, 396)
 	spot.add_theme_stylebox_override("panel", _make_style(Color("#fff9ea"), Color("#3d261c"), 4, 16, 0, 0))
 	_shop_root.add_child(spot)
 
-	# Left showcase area with 3D tilting foil pack
 	var stage_bg := Panel.new()
 	stage_bg.position = Vector2(14, 14)
 	stage_bg.size = Vector2(214, 368)
@@ -231,21 +253,20 @@ func _build_shop_ui() -> void:
 	_shop_pack_rect = TextureRect.new()
 	_shop_pack_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shop_pack_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_shop_pack_rect.position = Vector2(16, 26)
-	_shop_pack_rect.size = Vector2(182, 278)
-	_shop_pack_rect.pivot_offset = Vector2(91, 139)
+	_shop_pack_rect.position = Vector2(4, 10)
+	_shop_pack_rect.size = Vector2(206, 314)
 	_shop_pack_mat = ShaderMaterial.new()
 	_shop_pack_mat.shader = _foil_shader
 	_shop_pack_mat.set_shader_parameter("tear_progress", 0.0)
+	_shop_pack_mat.set_shader_parameter("pack_scale", 1.0)
 	_shop_pack_rect.material = _shop_pack_mat
 	stage_bg.add_child(_shop_pack_rect)
 
-	var foil_tag := _make_label("★ 每包含 3 张伙伴卡", 14, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
-	foil_tag.position = Vector2(8, 326)
-	foil_tag.size = Vector2(198, 24)
+	var foil_tag := _make_label("★ 每包含 3 张全息伙伴卡", 13, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
+	foil_tag.position = Vector2(8, 330)
+	foil_tag.size = Vector2(198, 22)
 	stage_bg.add_child(foil_tag)
 
-	# Right details & live rarity odds
 	var rx := 242.0
 	_shop_pack_title = _make_label("草地冒险包", 23, Color("#3d261c"))
 	_shop_pack_title.position = Vector2(rx, 20)
@@ -294,12 +315,11 @@ func _build_shop_ui() -> void:
 		spot.add_child(bar)
 		_shop_odds_bars[rkey] = bar
 
-	_shop_pity_lbl = _make_label("传说保底计数: 0/10", 13, Color("#8a6845"))
+	_shop_pity_lbl = _make_label("传说递增保底: 0/10", 13, Color("#8a6845"))
 	_shop_pity_lbl.position = Vector2(rx, 348)
 	_shop_pity_lbl.size = Vector2(248, 24)
 	spot.add_child(_shop_pity_lbl)
 
-	# Bottom CTA Buttons (y: 716..856)
 	_shop_buy_btn = _make_button("❖ 购买并撕开卡包 (45 金币)", Color("#e59d23"), Color("#f2ad35"), 22, Color("#fffef8"))
 	_shop_buy_btn.position = Vector2(22, 718)
 	_shop_buy_btn.size = Vector2(496, 66)
@@ -316,246 +336,334 @@ func _build_shop_ui() -> void:
 	_shop_root.add_child(_shop_go_battle_btn)
 
 # ==============================================================================
-# BUILD UI: TEAR FOIL PACK
+# BUILD UI: HOLO.YASHB.XYZ TEAR -> EJECT -> CARD STACK -> SUMMARY STAGE
 # ==============================================================================
-func _build_tear_ui() -> void:
-	_tear_root = Control.new()
-	_tear_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_tear_root.mouse_filter = Control.MOUSE_FILTER_PASS
-	_tear_root.visible = false
-	add_child(_tear_root)
+func _build_stage_ui() -> void:
+	_stage_root = Control.new()
+	_stage_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	_stage_root.visible = false
+	add_child(_stage_root)
 
-	_tear_title = _make_label("草地冒险包", 28, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
-	_tear_title.position = Vector2(20, 114)
-	_tear_title.size = Vector2(500, 38)
-	_tear_root.add_child(_tear_title)
+	_stage_title = _make_label("❖ 晨曦兔冠包 ❖", 26, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
+	_stage_title.position = Vector2(20, 102)
+	_stage_title.size = Vector2(500, 34)
+	_stage_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_root.add_child(_stage_title)
 
-	_tear_hint = _make_label("按住顶部虚线向右划动，撕开锡箔包装! (0%)", 17, Color("#7a4a1a"), HORIZONTAL_ALIGNMENT_CENTER)
-	_tear_hint.position = Vector2(20, 158)
-	_tear_hint.size = Vector2(500, 28)
-	_tear_root.add_child(_tear_hint)
+	_stage_sub = _make_label("沿顶部虚线向右划动撕开铝箔包 · 移动倾斜观赏金属折光", 14, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
+	_stage_sub.position = Vector2(20, 138)
+	_stage_sub.size = Vector2(500, 22)
+	_stage_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_root.add_child(_stage_sub)
 
-	# Pack holder centered at (270, 480)
-	_tear_pack_holder = Control.new()
-	_tear_pack_holder.position = Vector2(138, 266)
-	_tear_pack_holder.size = Vector2(264, 404)
-	_tear_pack_holder.pivot_offset = Vector2(132, 202)
-	_tear_pack_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tear_root.add_child(_tear_pack_holder)
+	# Status Badge Pill (shows "NEW 新伙伴!" / "★ 升星进化! ★" / "+1 碎片 (1/2)" during STACK!)
+	_stage_badge_pill = Panel.new()
+	_stage_badge_pill.position = Vector2(110, 168)
+	_stage_badge_pill.size = Vector2(320, 38)
+	_stage_badge_pill.visible = false
+	_stage_badge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_badge_pill.add_theme_stylebox_override("panel", _make_style(Color("#fff9e3"), Color("#e59d23"), 3, 18, 0, 0))
+	_stage_root.add_child(_stage_badge_pill)
 
-	# Peeking glowing golden card inside pack
-	_tear_peek_card = Panel.new()
-	_tear_peek_card.position = Vector2(26, 54)
-	_tear_peek_card.size = Vector2(212, 280)
-	_tear_peek_card.add_theme_stylebox_override("panel", _make_style(Color("#fff6d4"), Color("#f5b83d"), 4, 12, 0, 0))
-	_tear_peek_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tear_pack_holder.add_child(_tear_peek_card)
+	_stage_badge_lbl = _make_label("", 16, Color("#b86b00"), HORIZONTAL_ALIGNMENT_CENTER)
+	_stage_badge_lbl.position = Vector2(8, 6)
+	_stage_badge_lbl.size = Vector2(304, 24)
+	_stage_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_badge_pill.add_child(_stage_badge_lbl)
 
-	var cap_h := roundf(404.0 * SEAM_RATIO)
-	var body_h := 404.0 - cap_h
+	# Card Stack & Summary Container (behind pack during eject, on top during stack!)
+	_cards_layer = Control.new()
+	_cards_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cards_layer.mouse_filter = Control.MOUSE_FILTER_PASS
+	_stage_root.add_child(_cards_layer)
 
-	_tear_body_rect = TextureRect.new()
-	_tear_body_rect.position = Vector2(0, cap_h)
-	_tear_body_rect.size = Vector2(264, body_h)
-	_tear_body_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tear_body_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_tear_body_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tear_body_mat = ShaderMaterial.new()
-	_tear_body_mat.shader = _foil_shader
-	_tear_body_mat.set_shader_parameter("seam_y", 0.02)
-	_tear_body_rect.material = _tear_body_mat
-	_tear_pack_holder.add_child(_tear_body_rect)
+	# 3D Foil Booster Pack Holder (centered at 270, 468)
+	_pack_stage = Control.new()
+	_pack_stage.position = Vector2(100, 224)
+	_pack_stage.size = Vector2(340, 504)
+	_pack_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_root.add_child(_pack_stage)
 
-	_tear_cap_rect = TextureRect.new()
-	_tear_cap_rect.position = Vector2(0, 0)
-	_tear_cap_rect.size = Vector2(264, cap_h)
-	_tear_cap_rect.pivot_offset = Vector2(132, cap_h * 0.5)
-	_tear_cap_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tear_cap_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_tear_cap_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tear_cap_mat = ShaderMaterial.new()
-	_tear_cap_mat.shader = _foil_shader
-	_tear_cap_mat.set_shader_parameter("seam_y", 0.96)
-	_tear_cap_rect.material = _tear_cap_mat
-	_tear_pack_holder.add_child(_tear_cap_rect)
+	# Stacked card top-edges peeking strictly INSIDE the foil wrapper width as you tear!
+	_peek_stack_back = Panel.new()
+	_peek_stack_back.position = Vector2(78, 120)
+	_peek_stack_back.size = Vector2(184, 240)
+	_peek_stack_back.visible = false
+	_peek_stack_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_stack_back.add_theme_stylebox_override("panel", _make_style(Color("#efe2c6"), Color("#c7a675"), 3, 14, 0, 0))
+	_pack_stage.add_child(_peek_stack_back)
 
-	_tear_skip_btn = _make_button("❖ 直接撕开 ❖", Color("#e59d23"), Color("#f2ad35"), 22, Color("#fffef8"))
-	_tear_skip_btn.position = Vector2(100, 746)
-	_tear_skip_btn.size = Vector2(340, 64)
-	_tear_skip_btn.pressed.connect(_trigger_pack_burst)
-	_tear_root.add_child(_tear_skip_btn)
+	_peek_stack_mid = Panel.new()
+	_peek_stack_mid.position = Vector2(74, 126)
+	_peek_stack_mid.size = Vector2(192, 240)
+	_peek_stack_mid.visible = false
+	_peek_stack_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_stack_mid.add_theme_stylebox_override("panel", _make_style(Color("#f7ebd2"), Color("#d4b483"), 3, 14, 0, 0))
+	_pack_stage.add_child(_peek_stack_mid)
 
-	_tear_back_btn = _make_button("暂缓（退还金币）", Color("#b89c78"), Color("#c9ad88"), 16, Color("#3d261c"))
-	_tear_back_btn.position = Vector2(165, 826)
-	_tear_back_btn.size = Vector2(210, 46)
+	_peek_stack_top = Panel.new()
+	_peek_stack_top.position = Vector2(70, 132)
+	_peek_stack_top.size = Vector2(200, 240)
+	_peek_stack_top.visible = false
+	_peek_stack_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_stack_top.add_theme_stylebox_override("panel", _make_style(Color("#fff9ea"), Color("#f0b132"), 4, 14, 0, 0))
+	_pack_stage.add_child(_peek_stack_top)
+
+	# True 3D Tilting Foil Pack TextureRect
+	_tear_pack_rect = TextureRect.new()
+	_tear_pack_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tear_pack_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tear_pack_rect.position = Vector2.ZERO
+	_tear_pack_rect.size = Vector2(340, 504)
+	_tear_pack_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_pack_mat = ShaderMaterial.new()
+	_tear_pack_mat.shader = _foil_shader
+	_tear_pack_mat.set_shader_parameter("seam_y", SEAM_RATIO)
+	_tear_pack_mat.set_shader_parameter("pack_scale", 1.0)
+	_tear_pack_rect.material = _tear_pack_mat
+	_pack_stage.add_child(_tear_pack_rect)
+
+	# Peeling foil top-cap strip that curls & flies away on rip!
+	_tear_peel_strip = TextureRect.new()
+	_tear_peel_strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tear_peel_strip.stretch_mode = TextureRect.STRETCH_SCALE
+	_tear_peel_strip.position = Vector2(38, 50)
+	_tear_peel_strip.size = Vector2(264, 58)
+	_tear_peel_strip.pivot_offset = Vector2(264, 29)
+	_tear_peel_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_peel_strip.visible = false
+	_pack_stage.add_child(_tear_peel_strip)
+
+	# Bottom action buttons
+	_tear_skip_btn = _make_button("❖ 直接撕开铝箔包 ❖", Color("#e59d23"), Color("#f2ad35"), 21, Color("#fffef8"))
+	_tear_skip_btn.position = Vector2(96, 766)
+	_tear_skip_btn.size = Vector2(348, 62)
+	_tear_skip_btn.pressed.connect(_trigger_eject)
+	_stage_root.add_child(_tear_skip_btn)
+
+	_tear_back_btn = _make_button("暂缓（退还金币）", Color("#b89c78"), Color("#c9ad88"), 15, Color("#3d261c"))
+	_tear_back_btn.position = Vector2(168, 842)
+	_tear_back_btn.size = Vector2(204, 44)
 	_tear_back_btn.pressed.connect(_cancel_tear_refund)
-	_tear_root.add_child(_tear_back_btn)
+	_stage_root.add_child(_tear_back_btn)
 
-# ==============================================================================
-# BUILD UI: 3-CARD HOLO REVEAL
-# ==============================================================================
-func _build_reveal_ui() -> void:
-	_reveal_root = Control.new()
-	_reveal_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_reveal_root.mouse_filter = Control.MOUSE_FILTER_PASS
-	_reveal_root.visible = false
-	add_child(_reveal_root)
+	_stack_next_btn = _make_button("划走看下一张 →", Color("#e59d23"), Color("#f2ad35"), 21, Color("#fffef8"))
+	_stack_next_btn.position = Vector2(106, 788)
+	_stack_next_btn.size = Vector2(328, 62)
+	_stack_next_btn.visible = false
+	_stack_next_btn.pressed.connect(func() -> void: _swipe_top_card(Vector2(1.0, -0.18)))
+	_stage_root.add_child(_stack_next_btn)
 
-	_reveal_title = _make_label("❖ 点击卡牌翻开伙伴! ❖", 26, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
-	_reveal_title.position = Vector2(20, 116)
-	_reveal_title.size = Vector2(500, 36)
-	_reveal_root.add_child(_reveal_title)
+	_summary_again_btn = _make_button("❖ 再撕一包", Color("#59ab46"), Color("#6abf56"), 20, Color("#fffef8"))
+	_summary_again_btn.position = Vector2(24, 786)
+	_summary_again_btn.size = Vector2(248, 64)
+	_summary_again_btn.visible = false
+	_summary_again_btn.pressed.connect(_on_buy_pack)
+	_stage_root.add_child(_summary_again_btn)
 
-	_reveal_sub = _make_label("翻开后再次点击任意卡牌，可放大 3D 彩虹全息鉴赏", 15, Color("#6e4c36"), HORIZONTAL_ALIGNMENT_CENTER)
-	_reveal_sub.position = Vector2(20, 156)
-	_reveal_sub.size = Vector2(500, 24)
-	_reveal_root.add_child(_reveal_sub)
-
-	_reveal_cards_layer = Control.new()
-	_reveal_cards_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_reveal_cards_layer.mouse_filter = Control.MOUSE_FILTER_PASS
-	_reveal_root.add_child(_reveal_cards_layer)
-
-	_reveal_flip_all_btn = _make_button("❖ 一键全部翻开 ❖", Color("#e59d23"), Color("#f2ad35"), 22, Color("#fffef8"))
-	_reveal_flip_all_btn.position = Vector2(90, 748)
-	_reveal_flip_all_btn.size = Vector2(360, 64)
-	_reveal_flip_all_btn.pressed.connect(_flip_all_cards)
-	_reveal_root.add_child(_reveal_flip_all_btn)
-
-	_reveal_again_btn = _make_button("❖ 再抽一包", Color("#59ab46"), Color("#6abf56"), 20, Color("#fffef8"))
-	_reveal_again_btn.position = Vector2(26, 748)
-	_reveal_again_btn.size = Vector2(246, 64)
-	_reveal_again_btn.visible = false
-	_reveal_again_btn.pressed.connect(_on_buy_pack)
-	_reveal_root.add_child(_reveal_again_btn)
-
-	_reveal_done_btn = _make_button("返回卡包屋", Color("#d9a441"), Color("#e8b654"), 20, Color("#3d261c"))
-	_reveal_done_btn.position = Vector2(284, 748)
-	_reveal_done_btn.size = Vector2(230, 64)
-	_reveal_done_btn.visible = false
-	_reveal_done_btn.pressed.connect(func() -> void:
+	_summary_done_btn = _make_button("返回卡包屋", Color("#d9a441"), Color("#e8b654"), 20, Color("#3d261c"))
+	_summary_done_btn.position = Vector2(284, 786)
+	_summary_done_btn.size = Vector2(232, 64)
+	_summary_done_btn.visible = false
+	_summary_done_btn.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_set_state(State.SHOP)
 	)
-	_reveal_root.add_child(_reveal_done_btn)
+	_stage_root.add_child(_summary_done_btn)
 
-# ==============================================================================
-# BUILD UI: CLOSE-UP 3D HOLO INSPECTION MODAL
-# ==============================================================================
-func _build_inspect_modal() -> void:
+func _build_inspect_overlay() -> void:
 	_inspect_backdrop = ColorRect.new()
 	_inspect_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_inspect_backdrop.color = Color(0.11, 0.08, 0.06, 0.82)
+	_inspect_backdrop.color = Color(0.10, 0.08, 0.06, 0.80)
 	_inspect_backdrop.visible = false
 	_inspect_backdrop.z_index = 40
-	_inspect_backdrop.gui_input.connect(_on_inspect_backdrop_input)
+	_inspect_backdrop.gui_input.connect(_on_inspect_input)
 	add_child(_inspect_backdrop)
 
-	var top_hint := _make_label("❖ 3D 全息伙伴鉴赏 · 拖动倾斜卡面欣赏折光 ❖", 16, Color("#fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
-	top_hint.position = Vector2(20, 108)
-	top_hint.size = Vector2(500, 26)
-	top_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_backdrop.add_child(top_hint)
+	var hint := _make_label("❖ 自由拖动 / 倾斜卡面，3D 把玩全息折光 ❖", 16, Color("#fff3cf"), HORIZONTAL_ALIGNMENT_CENTER)
+	hint.position = Vector2(20, 108)
+	hint.size = Vector2(500, 26)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inspect_backdrop.add_child(hint)
 
-	_inspect_card = Panel.new()
-	_inspect_card.position = Vector2(106, 152)
-	_inspect_card.size = Vector2(328, 548)
-	_inspect_card.pivot_offset = Vector2(164, 274)
-	_inspect_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_backdrop.add_child(_inspect_card)
+	_inspect_card_rect = TextureRect.new()
+	_inspect_card_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_inspect_card_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_inspect_card_rect.position = Vector2(50, 148)
+	_inspect_card_rect.size = Vector2(440, 616)
+	_inspect_card_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inspect_card_mat = ShaderMaterial.new()
+	_inspect_card_mat.shader = _holo_shader
+	_inspect_card_rect.material = _inspect_card_mat
+	_inspect_backdrop.add_child(_inspect_card_rect)
 
-	# Full-card holo shader layer behind crisp foreground details
-	_inspect_foil_rect = ColorRect.new()
-	_inspect_foil_rect.position = Vector2(6, 6)
-	_inspect_foil_rect.size = Vector2(316, 536)
-	_inspect_foil_rect.color = Color("#fff9ea")
-	_inspect_foil_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_foil_mat = ShaderMaterial.new()
-	_inspect_foil_mat.shader = _holo_shader
-	_inspect_foil_rect.material = _inspect_foil_mat
-	_inspect_card.add_child(_inspect_foil_rect)
-
-	_inspect_rarity_lbl = _make_label("❖ 传说 ❖", 18, Color("#d98b12"), HORIZONTAL_ALIGNMENT_CENTER)
-	_inspect_rarity_lbl.position = Vector2(16, 18)
-	_inspect_rarity_lbl.size = Vector2(296, 26)
-	_inspect_rarity_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(_inspect_rarity_lbl)
-
-	# Hero portrait stage
-	var frame := Panel.new()
-	frame.position = Vector2(34, 54)
-	frame.size = Vector2(260, 234)
-	frame.add_theme_stylebox_override("panel", _make_style(Color(1.0, 0.99, 0.95, 0.55), Color("#3d261c"), 3, 14, 0, 0))
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(frame)
-
-	_inspect_hero_rect = TextureRect.new()
-	_inspect_hero_rect.position = Vector2(68, 72)
-	_inspect_hero_rect.size = Vector2(192, 192)
-	_inspect_hero_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_inspect_hero_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_inspect_hero_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(_inspect_hero_rect)
-
-	_inspect_name_lbl = _make_label("花冠小羊", 28, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
-	_inspect_name_lbl.position = Vector2(16, 298)
-	_inspect_name_lbl.size = Vector2(296, 36)
-	_inspect_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(_inspect_name_lbl)
-
-	_inspect_title_lbl = _make_label("晨曦圣女", 15, Color("#7a5c44"), HORIZONTAL_ALIGNMENT_CENTER)
-	_inspect_title_lbl.position = Vector2(16, 334)
-	_inspect_title_lbl.size = Vector2(296, 22)
-	_inspect_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(_inspect_title_lbl)
-
-	_inspect_stars_lbl = _make_label("★☆☆☆☆", 22, Color("#d98b12"), HORIZONTAL_ALIGNMENT_CENTER)
-	_inspect_stars_lbl.position = Vector2(16, 358)
-	_inspect_stars_lbl.size = Vector2(296, 28)
-	_inspect_stars_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(_inspect_stars_lbl)
-
-	var skill_box := Panel.new()
-	skill_box.position = Vector2(20, 396)
-	skill_box.size = Vector2(288, 132)
-	skill_box.add_theme_stylebox_override("panel", _make_style(Color(1.0, 0.98, 0.93, 0.88), Color("#b59872"), 2, 10, 0, 0))
-	skill_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inspect_card.add_child(skill_box)
-
-	_inspect_skill_lbl = _make_label("技能: 晨曦星柱", 17, Color("#3d261c"))
-	_inspect_skill_lbl.position = Vector2(12, 8)
-	_inspect_skill_lbl.size = Vector2(264, 24)
-	skill_box.add_child(_inspect_skill_lbl)
-
-	_inspect_desc_lbl = _make_label("", 14, Color("#5c4330"))
-	_inspect_desc_lbl.position = Vector2(12, 36)
-	_inspect_desc_lbl.size = Vector2(264, 48)
-	_inspect_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	skill_box.add_child(_inspect_desc_lbl)
-
-	_inspect_evolve_lbl = _make_label("", 13, Color("#a35f00"))
-	_inspect_evolve_lbl.position = Vector2(12, 86)
-	_inspect_evolve_lbl.size = Vector2(264, 40)
-	_inspect_evolve_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	skill_box.add_child(_inspect_evolve_lbl)
-
-	var close_btn := _make_button("收起 3D 鉴赏", Color("#e59d23"), Color("#f2ad35"), 20, Color("#fffef8"))
-	close_btn.position = Vector2(145, 736)
-	close_btn.size = Vector2(250, 58)
-	close_btn.pressed.connect(_close_inspect)
-	_inspect_backdrop.add_child(close_btn)
+	_inspect_close_btn = _make_button("收起鉴赏", Color("#e59d23"), Color("#f2ad35"), 20, Color("#fffef8"))
+	_inspect_close_btn.position = Vector2(148, 796)
+	_inspect_close_btn.size = Vector2(244, 58)
+	_inspect_close_btn.pressed.connect(_close_inspect)
+	_inspect_backdrop.add_child(_inspect_close_btn)
 
 # ==============================================================================
-# STATE & LOGIC
+# BUILD ONE UNIFIED HIGH-RES COLLECTOR CARD SUBVIEWPORT (400x560)
+# ==============================================================================
+func _create_collector_card_entry(idx: int, pull: Dictionary, pull_res: Dictionary) -> Dictionary:
+	var rkey: String = pull["rarity"]
+	var rtheme: Dictionary = GameState.RARITY_THEMES[rkey]
+	var hdef: Dictionary = GameState.HERO_DEFS[pull["hero_id"]]
+	var stars := maxi(1, int(pull_res["stars"]))
+	var card_num := GameState.HERO_ORDER.find(String(pull["hero_id"])) + 1
+
+	var vp := SubViewport.new()
+	vp.size = Vector2i(CARD_VP_W, CARD_VP_H)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+
+	# Card body sits cleanly inside [48..352] x [56..504] (304 x 448) for zero clipping on 3D tilt!
+	var card := Panel.new()
+	card.position = Vector2(48, 56)
+	card.size = Vector2(304, 448)
+	var border_col := Color(rtheme["border"])
+	var bg_col := Color(rtheme["bg"])
+	card.add_theme_stylebox_override("panel", _make_style(bg_col, border_col, 7, 20, 0, 0))
+	vp.add_child(card)
+
+	# Inner decorative filigree double border
+	var inner := Panel.new()
+	inner.position = Vector2(11, 11)
+	inner.size = Vector2(282, 426)
+	inner.add_theme_stylebox_override("panel", _make_style(bg_col.lightened(0.03), border_col.darkened(0.15), 2, 14, 0, 0))
+	card.add_child(inner)
+
+	# Top rarity banner + collector number
+	var rlbl := _make_label("❖ %s ❖" % String(rtheme["label"]), 16, Color(rtheme["color"]))
+	rlbl.position = Vector2(14, 10)
+	rlbl.size = Vector2(140, 24)
+	inner.add_child(rlbl)
+
+	var num_lbl := _make_label("#00%d / 006" % card_num, 13, Color("#7a5c44"), HORIZONTAL_ALIGNMENT_RIGHT)
+	num_lbl.position = Vector2(150, 12)
+	num_lbl.size = Vector2(118, 22)
+	inner.add_child(num_lbl)
+
+	# Sunlit Woodland Portrait Window
+	var pframe := Panel.new()
+	pframe.position = Vector2(16, 40)
+	pframe.size = Vector2(250, 188)
+	var stage_tint := bg_col.darkened(0.06)
+	pframe.add_theme_stylebox_override("panel", _make_style(stage_tint, Color("#3d261c"), 3, 14, 0, 0))
+	inner.add_child(pframe)
+
+	var hrect := TextureRect.new()
+	hrect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hrect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hrect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hrect.texture = _make_atlas(_heroes_tex, Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, 0.0, HERO_SRC_SIZE, HERO_SRC_SIZE))
+	hrect.position = Vector2(43, 14)
+	hrect.size = Vector2(164, 164)
+	pframe.add_child(hrect)
+
+	# Hero Name, Title, Stars
+	var nm := _make_label(String(hdef["name"]), 24, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
+	nm.position = Vector2(10, 234)
+	nm.size = Vector2(262, 32)
+	inner.add_child(nm)
+
+	var ttl := _make_label(String(hdef["title"]), 13, Color("#7a5c44"), HORIZONTAL_ALIGNMENT_CENTER)
+	ttl.position = Vector2(10, 265)
+	ttl.size = Vector2(262, 18)
+	inner.add_child(ttl)
+
+	var st_lbl := _make_label("★".repeat(stars) + "☆".repeat(maxi(0, GameState.MAX_STARS - stars)), 19, Color("#d98b12"), HORIZONTAL_ALIGNMENT_CENTER)
+	st_lbl.position = Vector2(10, 284)
+	st_lbl.size = Vector2(262, 26)
+	inner.add_child(st_lbl)
+
+	# Skill Parchment Box
+	var sbox := Panel.new()
+	sbox.position = Vector2(14, 316)
+	sbox.size = Vector2(254, 96)
+	sbox.add_theme_stylebox_override("panel", _make_style(Color(1.0, 0.99, 0.94, 0.92), Color("#c4a87d"), 2, 10, 0, 0))
+	inner.add_child(sbox)
+
+	var sk_name := _make_label("招牌技 · %s" % String(hdef["skill"]), 15, Color("#3d261c"))
+	sk_name.position = Vector2(10, 6)
+	sk_name.size = Vector2(234, 22)
+	sbox.add_child(sk_name)
+
+	var sk_desc := _make_label(String(hdef["desc"]), 13, Color("#5c4330"))
+	sk_desc.position = Vector2(10, 30)
+	sk_desc.size = Vector2(234, 38)
+	sk_desc.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	sbox.add_child(sk_desc)
+
+	var sk_evo := _make_label(String(hdef["evolve"]), 11, Color("#b06500"))
+	sk_evo.position = Vector2(10, 70)
+	sk_evo.size = Vector2(234, 22)
+	sbox.add_child(sk_evo)
+
+	# Display TextureRect carrying the unified SubViewportTexture + true 3D holo shader!
+	var disp := TextureRect.new()
+	disp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	disp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	disp.texture = vp.get_texture()
+	disp.size = Vector2(400, 560)
+	disp.pivot_offset = Vector2(200, 280)
+	disp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = _holo_shader
+	mat.set_shader_parameter("holo_tier", _rarity_to_tier(rkey))
+	mat.set_shader_parameter("rarity_tint", border_col)
+	mat.set_shader_parameter("time_offset", float(idx) * 1.4)
+	mat.set_shader_parameter("rot", Vector2.ZERO)
+	mat.set_shader_parameter("card_scale", 1.0)
+	disp.material = mat
+	_cards_layer.add_child(disp)
+
+	return {
+		"vp": vp,
+		"disp": disp,
+		"mat": mat,
+		"pull": pull,
+		"res": pull_res,
+		"swiped": false,
+		"fly_pos": Vector2.ZERO,
+		"fly_vel": Vector2.ZERO,
+		"fly_rot": 0.0,
+		"fly_alpha": 1.0,
+		"cur_pos": Vector2(70.0, 200.0),
+		"cur_scale": 1.0,
+		"cur_rot_z": 0.0,
+	}
+
+func _clear_card_entries() -> void:
+	for entry in _card_entries:
+		if is_instance_valid(entry["disp"]):
+			entry["disp"].queue_free()
+		if is_instance_valid(entry["vp"]):
+			entry["vp"].queue_free()
+	_card_entries.clear()
+
+# ==============================================================================
+# STATE MACHINE
 # ==============================================================================
 func _set_state(new_state: State) -> void:
 	_state = new_state
 	_shop_root.visible = (_state == State.SHOP)
-	_tear_root.visible = (_state == State.TEAR)
-	_reveal_root.visible = (_state == State.REVEAL)
+	_stage_root.visible = (_state != State.SHOP)
+	_pack_stage.visible = (_state == State.TEAR or _state == State.EJECTING)
+	_tear_skip_btn.visible = (_state == State.TEAR)
+	_tear_back_btn.visible = (_state == State.TEAR)
+	_stack_next_btn.visible = (_state == State.STACK)
+	_summary_again_btn.visible = (_state == State.SUMMARY)
+	_summary_done_btn.visible = (_state == State.SUMMARY)
+	_stage_badge_pill.visible = (_state == State.STACK)
 	_close_inspect()
 	modal_active_changed.emit(_state != State.SHOP)
+
 	if _state == State.SHOP:
+		_clear_card_entries()
 		_refresh_shop()
 	queue_redraw()
 
@@ -581,7 +689,7 @@ func _refresh_shop() -> void:
 
 	var sel_def: Dictionary = GameState.PACK_DEFS[_selected_pack]
 	var sel_cost := GameState.get_effective_pack_cost(_selected_pack)
-	_shop_pack_rect.texture = _make_atlas(_packs_tex, Rect2(float(sel_def["idx"]) * PACK_SRC_W, 0.0, PACK_SRC_W, PACK_SRC_H))
+	_shop_pack_rect.texture = _pack_textures[int(sel_def["idx"])]
 	_shop_pack_title.text = String(sel_def["name"])
 	_shop_pack_sub.text = String(sel_def["sub"])
 	match String(sel_def["id"]):
@@ -624,37 +732,52 @@ func _on_buy_pack() -> void:
 	_begin_tear(_selected_pack)
 
 func _begin_tear(pack_idx: int) -> void:
+	_clear_card_entries()
+	_rolled_cards = GameState.roll_pack_cards(pack_idx)
+	# Sort so rarest card sits at the bottom of the stack as the grand finale (like TCG Pocket!)
+	var order_val := { "common": 0, "rare": 1, "epic": 2, "legendary": 3 }
+	_rolled_cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(order_val[String(a["rarity"])]) < int(order_val[String(b["rarity"])])
+	)
+	_best_pack_rarity = String(_rolled_cards[_rolled_cards.size() - 1]["rarity"])
+	var best_col := Color(GameState.RARITY_THEMES[_best_pack_rarity]["border"])
+
 	var pdef: Dictionary = GameState.PACK_DEFS[pack_idx]
-	var sx := float(pdef["idx"]) * PACK_SRC_W
-	var seam_px := roundf(PACK_SRC_H * SEAM_RATIO)
-	_tear_cap_rect.texture = _make_atlas(_packs_tex, Rect2(sx, 0.0, PACK_SRC_W, seam_px))
-	_tear_body_rect.texture = _make_atlas(_packs_tex, Rect2(sx, seam_px, PACK_SRC_W, PACK_SRC_H - seam_px))
-	_tear_title.text = "❖ %s ❖" % String(pdef["name"])
-	_tear_hint.text = "按住顶部虚线向右划动，撕开锡箔包装! (0%)"
+	var pidx := int(pdef["idx"])
+	var sx := float(pidx) * PACK_SRC_W
+	_tear_pack_rect.texture = _pack_textures[pidx]
+	_tear_peel_strip.texture = _make_atlas(_packs_tex, Rect2(sx, 0.0, PACK_SRC_W, roundf(PACK_SRC_H * SEAM_RATIO)))
+	_tear_pack_mat.set_shader_parameter("tear_progress", 0.0)
+	_tear_pack_mat.set_shader_parameter("seam_glow", best_col)
+	_tear_pack_mat.set_shader_parameter("rot", Vector2.ZERO)
+
+	_peek_stack_top.add_theme_stylebox_override("panel", _make_style(Color("#fff9ea"), best_col, 4, 14, 0, 0))
+	_peek_stack_back.position = Vector2(78, 120)
+	_peek_stack_mid.position = Vector2(74, 126)
+	_peek_stack_top.position = Vector2(70, 132)
+	_peek_stack_back.visible = false
+	_peek_stack_mid.visible = false
+	_peek_stack_top.visible = false
+
+	_stage_title.text = "❖ %s ❖" % String(pdef["name"])
+	_stage_sub.text = "按住顶部虚线向右划开铝箔包 · 移动可 3D 观赏折光 (0%)"
 
 	_tearing = false
 	_tear_progress = 0.0
 	_last_rip_sfx_p = 0.0
-	_tear_burst = false
-	_burst_timer = 0.0
-	_cap_offset = Vector2.ZERO
-	_cap_vel = Vector2.ZERO
-	_cap_rot = 0.0
+	_eject_t = 0.0
+	_tear_peel_strip.visible = false
+	_tear_peel_strip.position = Vector2(34, 48)
+	_tear_peel_strip.rotation = 0.0
+	_tear_peel_strip.modulate = Color.WHITE
+	_pack_stage.position = Vector2(100, 224)
+	_pack_stage.modulate = Color.WHITE
 	_confetti.clear()
-
-	_tear_cap_rect.position = Vector2.ZERO
-	_tear_cap_rect.rotation = 0.0
-	_tear_cap_rect.modulate = Color.WHITE
-	_tear_body_mat.set_shader_parameter("tear_progress", 0.0)
-	_tear_cap_mat.set_shader_parameter("tear_progress", 0.0)
-	_tear_peek_card.position = Vector2(26, 54)
-	_tear_skip_btn.disabled = false
-	_tear_back_btn.visible = true
 
 	_set_state(State.TEAR)
 
 func _cancel_tear_refund() -> void:
-	if _tear_burst:
+	if _state != State.TEAR:
 		return
 	var cost := GameState.get_effective_pack_cost(_selected_pack)
 	GameState.save_data["gold"] = int(GameState.save_data["gold"]) + cost
@@ -663,306 +786,160 @@ func _cancel_tear_refund() -> void:
 	AudioManager.play_click()
 	_set_state(State.SHOP)
 
-func _trigger_pack_burst() -> void:
-	if _tear_burst:
+func _trigger_eject() -> void:
+	if _state != State.TEAR:
 		return
-	_tear_burst = true
 	_tear_progress = 1.0
-	_burst_timer = 0.42
-	_cap_vel = Vector2(120.0, -520.0)
-	_shake_t = 0.28
-	_tear_skip_btn.disabled = true
-	_tear_back_btn.visible = false
-	_tear_hint.text = "❖ 锡箔裂开! 伙伴卡牌飞出! ❖"
+	_tear_pack_mat.set_shader_parameter("tear_progress", 1.0)
+	_eject_t = 0.0
+	_cap_fly_pos = Vector2(34.0, 48.0)
+	_cap_fly_vel = Vector2(180.0, -480.0)
+	_cap_fly_rot = -0.25
+	_tear_peel_strip.visible = true
+	_shake_t = 0.24
 	AudioManager.play_pack_burst()
 
+	# Pre-build the 3 unified SubViewport 3D Holographic Collector Cards right now!
+	_clear_card_entries()
+	for i in range(_rolled_cards.size()):
+		var pull: Dictionary = _rolled_cards[i]
+		var res := GameState.apply_card_pull(String(pull["hero_id"]), int(pull["shards"]))
+		var entry := _create_collector_card_entry(i, pull, res)
+		# Put top card on top of Z-order (index 0 is front-most in stack!)
+		entry["disp"].z_index = 20 - i
+		entry["disp"].position = Vector2(70.0, 320.0 + float(i) * 10.0)
+		entry["disp"].scale = Vector2(0.72, 0.72)
+		entry["disp"].modulate = Color(1, 1, 1, 0.0)
+		_card_entries.append(entry)
+
+	# Burst celebratory foil confetti
 	var cols := [Color("#ffca4b"), Color("#5cc8ff"), Color("#eb7fb0"), Color("#79d46e"), Color("#fff9e3")]
-	for i in range(44):
+	for i in range(40):
 		var ang := randf_range(-PI * 0.92, -PI * 0.08)
-		var spd := randf_range(220.0, 560.0)
+		var spd := randf_range(220.0, 540.0)
 		_confetti.append({
-			"pos": Vector2(270.0 + randf_range(-90.0, 90.0), 330.0),
+			"pos": Vector2(270.0 + randf_range(-95.0, 95.0), 300.0),
 			"vel": Vector2.from_angle(ang) * spd,
 			"col": cols[i % cols.size()],
-			"size": randf_range(6.0, 12.0),
-			"life": randf_range(0.6, 1.15),
+			"size": randf_range(5.0, 10.0),
+			"life": randf_range(0.55, 1.05),
 		})
 
-func _enter_reveal() -> void:
-	_rolled_cards.clear()
-	for child in _reveal_cards_layer.get_children():
-		child.queue_free()
-	_reveal_card_nodes.clear()
+	_stage_sub.text = "❖ 铝箔裂开! 全息卡堆弹出! ❖"
+	_set_state(State.EJECTING)
 
-	var pulls := GameState.roll_pack_cards(_selected_pack)
-	for i in range(pulls.size()):
-		var p: Dictionary = pulls[i]
-		p["flipped"] = false
-		p["flip_anim"] = 0.0
-		p["launch_delay"] = float(i) * 0.11
-		p["launch_t"] = 0.0
-		p["suspense_t"] = 0.0
-		p["suspense_active"] = false
-		p["result"] = {}
-		_rolled_cards.append(p)
-		_spawn_reveal_card_ui(i, p)
+func _enter_stack_mode() -> void:
+	_stack_index = 0
+	_dragging_card = false
+	_drag_offset = Vector2.ZERO
+	_top_card_rot = Vector2(-0.08, 0.14)
+	_set_state(State.STACK)
+	_announce_current_stack_card()
 
-	_reveal_title.text = "❖ 点击卡牌翻开伙伴! ❖"
-	_reveal_sub.text = "翻开后再次点击卡牌，可放大 3D 彩虹全息鉴赏"
-	_reveal_flip_all_btn.visible = true
-	_reveal_again_btn.visible = false
-	_reveal_done_btn.visible = false
-	_set_state(State.REVEAL)
-
-func _spawn_reveal_card_ui(idx: int, pull: Dictionary) -> void:
+func _announce_current_stack_card() -> void:
+	if _stack_index >= _card_entries.size():
+		_enter_summary_mode()
+		return
+	var entry: Dictionary = _card_entries[_stack_index]
+	var pull: Dictionary = entry["pull"]
+	var res: Dictionary = entry["res"]
 	var rkey: String = pull["rarity"]
 	var rtheme: Dictionary = GameState.RARITY_THEMES[rkey]
-	var hdef: Dictionary = GameState.HERO_DEFS[pull["hero_id"]]
 
-	var card_w := 162.0
-	var card_h := 292.0
-	var cx := 16.0 + idx * 173.0
-	var cy := 288.0
+	_stage_title.text = "❖ 第 %d / %d 张 · %s ❖" % [_stack_index + 1, _card_entries.size(), String(rtheme["label"])]
+	_stage_sub.text = "倾斜卡面欣赏 3D 全息折光 · 左右划走或点击切下一张"
+	_stack_next_btn.text = ("划走看下一张 (%d/%d) →" % [_stack_index + 1, _card_entries.size()]) if _stack_index < _card_entries.size() - 1 else "收起并查看本包总览 →"
 
-	var root := Control.new()
-	# Start tucked inside pack mouth for dramatic staggered arc fan-out!
-	root.position = Vector2(189.0, 620.0)
-	root.size = Vector2(card_w, card_h)
-	root.pivot_offset = Vector2(card_w * 0.5, card_h * 0.5)
-	root.scale = Vector2(0.35, 0.35)
-	_reveal_cards_layer.add_child(root)
-
-	# Back face
-	var back := Panel.new()
-	back.size = Vector2(card_w, card_h)
-	var border_col: Color = rtheme["border"]
-	back.add_theme_stylebox_override("panel", _make_style(Color("#f4e3c1"), border_col, 4, 14, 0, 0))
-	root.add_child(back)
-
-	var inner_back := Panel.new()
-	inner_back.position = Vector2(10, 10)
-	inner_back.size = Vector2(card_w - 20, card_h - 20)
-	inner_back.add_theme_stylebox_override("panel", _make_style(Color("#e8cf9d"), Color("#b8915a"), 2, 10, 0, 0))
-	inner_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_child(inner_back)
-
-	var crest := _make_label("❖", 44, border_col, HORIZONTAL_ALIGNMENT_CENTER)
-	crest.position = Vector2(0, 82)
-	crest.size = Vector2(card_w - 20, 56)
-	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_back.add_child(crest)
-
-	var tap_lbl := _make_label("点按翻开", 16, Color("#5c4330"), HORIZONTAL_ALIGNMENT_CENTER)
-	tap_lbl.position = Vector2(0, 168)
-	tap_lbl.size = Vector2(card_w - 20, 26)
-	tap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_back.add_child(tap_lbl)
-
-	var hint_rar := _make_label(String(rtheme["label"]) + "灵光", 13, Color(rtheme["color"]), HORIZONTAL_ALIGNMENT_CENTER)
-	hint_rar.position = Vector2(0, 204)
-	hint_rar.size = Vector2(card_w - 20, 22)
-	hint_rar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_back.add_child(hint_rar)
-
-	# Front face (visible after flip)
-	var front := Panel.new()
-	front.size = Vector2(card_w, card_h)
-	front.visible = false
-	front.add_theme_stylebox_override("panel", _make_style(Color(rtheme["bg"]), border_col, 4, 14, 0, 0))
-	root.add_child(front)
-
-	var holo_rect := ColorRect.new()
-	holo_rect.position = Vector2(4, 4)
-	holo_rect.size = Vector2(card_w - 8, card_h - 8)
-	holo_rect.color = Color(rtheme["bg"])
-	holo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hmat := ShaderMaterial.new()
-	hmat.shader = _holo_shader
-	hmat.set_shader_parameter("foil_strength", float(rtheme["foil"]))
-	hmat.set_shader_parameter("sparkle_strength", 0.35 + float(rtheme["foil"]) * 0.7)
-	hmat.set_shader_parameter("rarity_tint", Color(rtheme["border"]))
-	hmat.set_shader_parameter("time_offset", float(idx) * 1.3)
-	holo_rect.material = hmat
-	front.add_child(holo_rect)
-
-	var rar_lbl := _make_label("❖ %s ❖" % String(rtheme["label"]), 14, Color(rtheme["color"]), HORIZONTAL_ALIGNMENT_CENTER)
-	rar_lbl.position = Vector2(6, 10)
-	rar_lbl.size = Vector2(card_w - 12, 20)
-	rar_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(rar_lbl)
-
-	var hero_frame := Panel.new()
-	hero_frame.position = Vector2(14, 34)
-	hero_frame.size = Vector2(card_w - 28, 126)
-	hero_frame.add_theme_stylebox_override("panel", _make_style(Color(1.0, 0.99, 0.95, 0.52), Color("#3d261c"), 2, 10, 0, 0))
-	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(hero_frame)
-
-	var hero_rect := TextureRect.new()
-	hero_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero_rect.texture = _make_atlas(_heroes_tex, Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, 0.0, HERO_SRC_SIZE, HERO_SRC_SIZE))
-	hero_rect.position = Vector2(23, 41)
-	hero_rect.size = Vector2(116, 116)
-	hero_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(hero_rect)
-
-	var name_lbl := _make_label(String(hdef["name"]), 17, Color("#3d261c"), HORIZONTAL_ALIGNMENT_CENTER)
-	name_lbl.position = Vector2(6, 166)
-	name_lbl.size = Vector2(card_w - 12, 24)
-	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(name_lbl)
-
-	var stars_lbl := _make_label("★☆☆☆☆", 15, Color("#d98b12"), HORIZONTAL_ALIGNMENT_CENTER)
-	stars_lbl.position = Vector2(6, 192)
-	stars_lbl.size = Vector2(card_w - 12, 22)
-	stars_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(stars_lbl)
-
-	var badge_lbl := _make_label("", 13, Color("#2f7a38"), HORIZONTAL_ALIGNMENT_CENTER)
-	badge_lbl.position = Vector2(6, 218)
-	badge_lbl.size = Vector2(card_w - 12, 38)
-	badge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(badge_lbl)
-
-	var zoom_hint := _make_label("点按 3D 放大", 12, Color("#7a5c44"), HORIZONTAL_ALIGNMENT_CENTER)
-	zoom_hint.position = Vector2(6, 262)
-	zoom_hint.size = Vector2(card_w - 12, 20)
-	zoom_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	front.add_child(zoom_hint)
-
-	# Transparent click catcher
-	var click_btn := Button.new()
-	click_btn.size = Vector2(card_w, card_h)
-	click_btn.flat = true
-	var empty := StyleBoxEmpty.new()
-	for s in ["normal", "hover", "pressed", "focus"]:
-		click_btn.add_theme_stylebox_override(s, empty)
-	click_btn.pressed.connect(func() -> void: _on_card_clicked(idx))
-	root.add_child(click_btn)
-
-	_reveal_card_nodes.append({
-		"root": root,
-		"back": back,
-		"front": front,
-		"holo_mat": hmat,
-		"hero_rect": hero_rect,
-		"stars_lbl": stars_lbl,
-		"badge_lbl": badge_lbl,
-		"base_x": cx,
-		"base_y": cy,
-	})
-
-func _on_card_clicked(idx: int) -> void:
-	if idx < 0 or idx >= _rolled_cards.size():
-		return
-	var pull: Dictionary = _rolled_cards[idx]
-	if bool(pull["suspense_active"]):
-		return
-	if not bool(pull["flipped"]):
-		var rkey: String = pull["rarity"]
-		if rkey == "epic" or rkey == "legendary":
-			pull["suspense_active"] = true
-			pull["suspense_t"] = 0.34 if rkey == "legendary" else 0.24
-			AudioManager.play_suspense()
-		else:
-			_flip_card(idx)
-	else:
-		_open_inspect(idx)
-
-func _flip_card(idx: int) -> void:
-	var pull: Dictionary = _rolled_cards[idx]
-	if bool(pull["flipped"]):
-		return
-	pull["suspense_active"] = false
-	pull["flipped"] = true
-	pull["flip_anim"] = 0.01
-	var res := GameState.apply_card_pull(String(pull["hero_id"]), int(pull["shards"]))
-	pull["result"] = res
-
-	var cn: Dictionary = _reveal_card_nodes[idx]
-	var stars := int(res["stars"])
-	cn["stars_lbl"].text = "★".repeat(stars) + "☆".repeat(maxi(0, GameState.MAX_STARS - stars))
-	var badge: Label = cn["badge_lbl"]
 	if bool(res["is_new"]):
-		badge.text = "❖ NEW 新伙伴!"
-		badge.add_theme_color_override("font_color", Color("#c9528b"))
+		_stage_badge_lbl.text = "❖ NEW 解锁新伙伴! ❖"
+		_stage_badge_lbl.add_theme_color_override("font_color", Color("#c9528b"))
+		_stage_badge_pill.add_theme_stylebox_override("panel", _make_style(Color("#ffeef5"), Color("#eb7fb0"), 3, 18, 0, 0))
 	elif int(res["star_ups"]) > 0:
-		badge.text = "★ 升星进化! ★"
-		badge.add_theme_color_override("font_color", Color("#c97600"))
+		_stage_badge_lbl.text = "★ 伙伴升星进化! (%d★) ★" % int(res["stars"])
+		_stage_badge_lbl.add_theme_color_override("font_color", Color("#c97600"))
+		_stage_badge_pill.add_theme_stylebox_override("panel", _make_style(Color("#fff7de"), Color("#f0b132"), 3, 18, 0, 0))
 		AudioManager.play_star_up()
 	else:
-		var double_txt := "(双倍!)" if bool(pull["doubled"]) else ""
+		var dbl := " (双倍!)" if bool(pull["doubled"]) else ""
 		if int(res["needed"]) > 0:
-			badge.text = "+%d 碎片%s\n(%d/%d)" % [int(pull["shards"]), double_txt, int(res["copies"]), int(res["needed"])]
+			_stage_badge_lbl.text = "+%d 碎片%s · 升星进度 (%d/%d)" % [int(pull["shards"]), dbl, int(res["copies"]), int(res["needed"])]
 		else:
-			badge.text = "★ 已满星 ★"
-		badge.add_theme_color_override("font_color", Color("#3b8a3b"))
+			_stage_badge_lbl.text = "★ 该伙伴已达满星 ★"
+		_stage_badge_lbl.add_theme_color_override("font_color", Color("#2f7a38"))
+		_stage_badge_pill.add_theme_stylebox_override("panel", _make_style(Color("#f2faee"), Color("#79b86c"), 3, 18, 0, 0))
 
-	var rkey: String = pull["rarity"]
 	AudioManager.play_card_flip(rkey)
-	if rkey == "legendary" or rkey == "epic":
-		_shake_t = 0.24 if rkey == "legendary" else 0.16
-		var cx := float(cn["base_x"]) + 81.0
-		var cy := float(cn["base_y"]) + 146.0
-		var burst_col := Color("#ffca4b") if rkey == "legendary" else Color("#eb7fb0")
-		for _k in range(28 if rkey == "legendary" else 16):
+	if rkey == "epic" or rkey == "legendary":
+		_shake_t = 0.24 if rkey == "legendary" else 0.15
+		var bcol := Color(rtheme["border"])
+		for _k in range(32 if rkey == "legendary" else 18):
 			var a := randf() * TAU
-			var spd := randf_range(140.0, 380.0)
+			var spd := randf_range(160.0, 420.0)
 			_confetti.append({
-				"pos": Vector2(cx, cy),
-				"vel": Vector2.from_angle(a) * spd + Vector2(0.0, -90.0),
-				"col": burst_col if _k % 2 == 0 else Color("#fff9dc"),
+				"pos": Vector2(270.0, 460.0),
+				"vel": Vector2.from_angle(a) * spd + Vector2(0.0, -80.0),
+				"col": bcol if _k % 2 == 0 else Color("#fff9dc"),
 				"size": randf_range(6.0, 11.0),
-				"life": randf_range(0.45, 0.85),
+				"life": randf_range(0.5, 0.9),
 			})
-	_check_all_flipped()
 
-func _flip_all_cards() -> void:
-	for i in range(_rolled_cards.size()):
-		if not bool(_rolled_cards[i]["flipped"]):
-			_flip_card(i)
+func _swipe_top_card(dir: Vector2) -> void:
+	if _state != State.STACK or _stack_index >= _card_entries.size():
+		return
+	var entry: Dictionary = _card_entries[_stack_index]
+	entry["swiped"] = true
+	var d := dir.normalized() if dir.length() > 0.05 else Vector2(1.0, -0.15)
+	entry["fly_pos"] = entry["disp"].position
+	entry["fly_vel"] = d * 1450.0 + Vector2(0.0, -140.0)
+	entry["fly_rot"] = d.x * 5.2
+	entry["fly_alpha"] = 1.0
+	_dragging_card = false
+	_drag_offset = Vector2.ZERO
+	_stack_index += 1
+	if _stack_index < _card_entries.size():
+		_announce_current_stack_card()
+	else:
+		# Brief beat for last card to fly out, then reveal clean 3-card holo summary!
+		_enter_summary_mode()
 
-func _check_all_flipped() -> void:
-	for p in _rolled_cards:
-		if not bool(p["flipped"]):
-			return
-	_reveal_title.text = "❖ 开包完成! 点击卡牌可 3D 鉴赏 ❖"
-	_reveal_flip_all_btn.visible = false
+func _enter_summary_mode() -> void:
+	_set_state(State.SUMMARY)
+	_stage_title.text = "❖ 本包 3 张全息伙伴总览 ❖"
+	_stage_sub.text = "点击任意一张卡可重新拿起 3D 全息把玩"
+
 	var cost := GameState.get_effective_pack_cost(_selected_pack)
 	var gold := int(GameState.save_data.get("gold", 0))
-	_reveal_again_btn.visible = true
-	_reveal_again_btn.disabled = gold < cost
-	_reveal_again_btn.text = "❖ 再抽一包 (%dG)" % cost
-	_reveal_done_btn.visible = true
+	_summary_again_btn.disabled = gold < cost
+	_summary_again_btn.text = "❖ 再撕一包 (%dG)" % cost
+
+	# Reset all 3 unified SubViewport cards into a clean 3-across showcase row!
+	for i in range(_card_entries.size()):
+		var e: Dictionary = _card_entries[i]
+		e["swiped"] = false
+		e["fly_alpha"] = 1.0
+		var disp: TextureRect = e["disp"]
+		disp.visible = true
+		disp.z_index = 10 + i
+		disp.modulate = Color.WHITE
+		disp.rotation = 0.0
+		# Centered at x = 96, 270, 444 with clean scale 0.54 (card body 164x242, crisp & readable!)
+		e["sum_pos"] = Vector2(96.0 + float(i) * 174.0 - 200.0, 452.0 - 280.0)
+		disp.position = Vector2(96.0 + float(i) * 174.0 - 200.0, 620.0 - 280.0)
+		disp.scale = Vector2(0.42, 0.42)
 
 func _open_inspect(idx: int) -> void:
+	if idx < 0 or idx >= _card_entries.size():
+		return
 	_inspect_idx = idx
-	_inspect_tilt = Vector2(0.18, -0.12)
-	var pull: Dictionary = _rolled_cards[idx]
+	_inspect_rot = Vector2(-0.08, 0.14)
+	var e: Dictionary = _card_entries[idx]
+	var pull: Dictionary = e["pull"]
 	var rkey: String = pull["rarity"]
 	var rtheme: Dictionary = GameState.RARITY_THEMES[rkey]
-	var hdef: Dictionary = GameState.HERO_DEFS[pull["hero_id"]]
-	var prog: Dictionary = GameState.save_data["heroes"][pull["hero_id"]]
-	var stars := maxi(1, int(prog["stars"]))
-
-	_inspect_card.add_theme_stylebox_override("panel", _make_style(Color(rtheme["bg"]), Color(rtheme["border"]), 5, 18, 0, 0))
-	_inspect_foil_rect.color = Color(rtheme["bg"])
-	_inspect_foil_mat.set_shader_parameter("foil_strength", maxf(0.58, float(rtheme["foil"]) * 1.15))
-	_inspect_foil_mat.set_shader_parameter("sparkle_strength", 0.55 + float(rtheme["foil"]) * 0.75)
-	_inspect_foil_mat.set_shader_parameter("rarity_tint", Color(rtheme["border"]))
-
-	_inspect_rarity_lbl.text = "❖ %s伙伴 · 3D全息 ❖" % String(rtheme["label"])
-	_inspect_rarity_lbl.add_theme_color_override("font_color", Color(rtheme["color"]))
-	_inspect_hero_rect.texture = _make_atlas(_heroes_tex, Rect2(float(hdef["idx"]) * HERO_SRC_SIZE, 0.0, HERO_SRC_SIZE, HERO_SRC_SIZE))
-	_inspect_name_lbl.text = String(hdef["name"])
-	_inspect_title_lbl.text = String(hdef["title"])
-	_inspect_stars_lbl.text = "★".repeat(stars) + "☆".repeat(maxi(0, GameState.MAX_STARS - stars))
-	_inspect_skill_lbl.text = "招牌技能 · %s" % String(hdef["skill"])
-	_inspect_desc_lbl.text = String(hdef["desc"])
-	_inspect_evolve_lbl.text = "升星进化: %s" % String(hdef["evolve"])
-
+	_inspect_card_rect.texture = e["vp"].get_texture()
+	_inspect_card_mat.set_shader_parameter("holo_tier", _rarity_to_tier(rkey))
+	_inspect_card_mat.set_shader_parameter("rarity_tint", Color(rtheme["border"]))
+	_inspect_card_mat.set_shader_parameter("time_offset", float(idx) * 1.4)
 	_inspect_backdrop.visible = true
 	AudioManager.play_click()
 
@@ -971,39 +948,36 @@ func _close_inspect() -> void:
 	if _inspect_backdrop != null:
 		_inspect_backdrop.visible = false
 
-func _on_inspect_backdrop_input(event: InputEvent) -> void:
+func _on_inspect_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion or event is InputEventScreenDrag:
 		var p: Vector2 = event.position
-		var card_center := _inspect_card.position + _inspect_card.size * 0.5
-		_inspect_tilt = Vector2(
-			clampf((p.x - card_center.x) / 180.0, -1.0, 1.0),
-			clampf((p.y - card_center.y) / 240.0, -1.0, 1.0)
+		var center := Vector2(270.0, 456.0)
+		_inspect_rot = Vector2(
+			clampf(-(p.y - center.y) / 240.0 * 0.44, -0.44, 0.44),
+			clampf((p.x - center.x) / 180.0 * 0.50, -0.50, 0.50)
 		)
-	elif event is InputEventMouseButton and event.pressed:
-		var r := Rect2(_inspect_card.position, _inspect_card.size)
-		if not r.has_point(event.position):
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var card_hit := Rect2(105.0, 195.0, 330.0, 510.0)
+		if not card_hit.has_point(event.position):
 			_close_inspect()
 
 # ==============================================================================
-# INPUT & UPDATE & BACKGROUND DRAWING
+# INPUT HANDLING (TEAR SWIPE + STACK 3D TILT & SWIPE + SUMMARY TAP)
 # ==============================================================================
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		_pointer_pos = event.position
-	elif event is InputEventScreenDrag:
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
 		_pointer_pos = event.position
 
-	if _state == State.TEAR and not _tear_burst:
-		var seam_rect := Rect2(70.0, 220.0, 400.0, 260.0)
-		if event is InputEventMouseButton:
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				if event.pressed and seam_rect.has_point(event.position):
-					_tearing = true
-					_update_tear_from_x(event.position.x)
-				elif not event.pressed:
-					_tearing = false
+	if _state == State.TEAR:
+		var seam_zone := Rect2(56.0, 210.0, 428.0, 230.0)
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and seam_zone.has_point(event.position):
+				_tearing = true
+				_update_tear_from_x(event.position.x)
+			elif not event.pressed:
+				_tearing = false
 		elif event is InputEventScreenTouch:
-			if event.pressed and seam_rect.has_point(event.position):
+			if event.pressed and seam_zone.has_point(event.position):
 				_tearing = true
 				_update_tear_from_x(event.position.x)
 			elif not event.pressed:
@@ -1011,42 +985,105 @@ func _gui_input(event: InputEvent) -> void:
 		elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and _tearing:
 			_update_tear_from_x(event.position.x)
 
+	elif _state == State.STACK and _stack_index < _card_entries.size():
+		var card_zone := Rect2(60.0, 190.0, 420.0, 565.0)
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and card_zone.has_point(event.position):
+				_dragging_card = true
+				_drag_start_pos = event.position
+				_last_drag_pos = event.position
+				_drag_offset = Vector2.ZERO
+				_drag_vel = Vector2.ZERO
+			elif not event.pressed and _dragging_card:
+				_finish_stack_drag(event.position)
+		elif event is InputEventScreenTouch:
+			if event.pressed and card_zone.has_point(event.position):
+				_dragging_card = true
+				_drag_start_pos = event.position
+				_last_drag_pos = event.position
+				_drag_offset = Vector2.ZERO
+				_drag_vel = Vector2.ZERO
+			elif not event.pressed and _dragging_card:
+				_finish_stack_drag(event.position)
+		elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and _dragging_card:
+			var delta_m: Vector2 = event.position - _last_drag_pos
+			_drag_vel = _drag_vel.lerp(delta_m * 60.0, 0.5)
+			_last_drag_pos = event.position
+			_drag_offset = event.position - _drag_start_pos
+
+	elif _state == State.SUMMARY and _inspect_idx < 0:
+		var clicked := false
+		var cpos := Vector2.ZERO
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			clicked = true
+			cpos = event.position
+		elif event is InputEventScreenTouch and event.pressed:
+			clicked = true
+			cpos = event.position
+		if clicked and cpos.y >= 290.0 and cpos.y <= 640.0:
+			for i in range(_card_entries.size()):
+				var cx := 96.0 + float(i) * 174.0
+				if absf(cpos.x - cx) <= 84.0:
+					_open_inspect(i)
+					return
+
+func _finish_stack_drag(end_pos: Vector2) -> void:
+	var total := end_pos - _drag_start_pos
+	_dragging_card = false
+	if total.length() >= 68.0 or _drag_vel.length() >= 480.0:
+		_swipe_top_card(total if total.length() > 16.0 else _drag_vel)
+	elif total.length() <= 14.0:
+		# Crisp tap also advances smoothly to next card!
+		_swipe_top_card(Vector2(1.0, -0.18))
+	else:
+		_drag_offset = Vector2.ZERO
+
 func _update_tear_from_x(x: float) -> void:
-	var p := clampf((x - 148.0) / 236.0, 0.0, 1.0)
+	var p := clampf((x - 142.0) / 256.0, 0.0, 1.0)
 	if p > _tear_progress:
 		_tear_progress = p
-		_tear_body_mat.set_shader_parameter("tear_progress", _tear_progress)
-		_tear_cap_mat.set_shader_parameter("tear_progress", _tear_progress)
-		_tear_hint.text = "继续向右撕开锡箔包装! (%d%%)" % int(_tear_progress * 100.0)
-		if _tear_progress - _last_rip_sfx_p >= 0.09:
+		_tear_pack_mat.set_shader_parameter("tear_progress", _tear_progress)
+		_stage_sub.text = "继续向右撕开铝箔顶封! (%d%%)" % int(_tear_progress * 100.0)
+
+		# Peeling strip curls up and right with finger!
+		_tear_peel_strip.visible = _tear_progress > 0.04
+		_tear_peel_strip.position = Vector2(34.0 + _tear_progress * 42.0, 48.0 - _tear_progress * 38.0)
+		_tear_peel_strip.rotation = -_tear_progress * 0.42
+		_tear_peel_strip.scale = Vector2(maxf(0.2, 1.0 - _tear_progress * 0.55), 1.0)
+
+		# Inner stacked cards peek cleanly out of the torn top edge!
+		var show_peek := _tear_progress > 0.08
+		_peek_stack_back.visible = show_peek
+		_peek_stack_mid.visible = show_peek
+		_peek_stack_top.visible = show_peek
+		_peek_stack_top.position.y = 128.0 - _tear_progress * 34.0
+		_peek_stack_mid.position.y = 122.0 - _tear_progress * 26.0
+		_peek_stack_back.position.y = 116.0 - _tear_progress * 18.0
+
+		if _tear_progress - _last_rip_sfx_p >= 0.08:
 			_last_rip_sfx_p = _tear_progress
 			AudioManager.play_foil_rip(_tear_progress)
 			_shake_t = 0.06
-			# Foil spark at tear edge
-			var tx := 138.0 + _tear_progress * 264.0
-			for _k in range(3):
+			var tx := 140.0 + _tear_progress * 260.0
+			for _k in range(4):
 				_confetti.append({
-					"pos": Vector2(tx, 330.0),
-					"vel": Vector2(randf_range(-90.0, 90.0), randf_range(-190.0, -60.0)),
-					"col": Color("#fff2a8"),
-					"size": randf_range(4.0, 7.0),
-					"life": 0.35,
+					"pos": Vector2(tx, 316.0),
+					"vel": Vector2(randf_range(-100.0, 100.0), randf_range(-210.0, -60.0)),
+					"col": Color("#fff8d6") if _k % 2 == 0 else Color("#e6edf5"),
+					"size": randf_range(3.5, 6.5),
+					"life": 0.36,
 				})
-		if _tear_progress >= 0.88:
-			_trigger_pack_burst()
+		if _tear_progress >= 0.86:
+			_trigger_eject()
 
+# ==============================================================================
+# 60FPS PHYSICS, 3D PERSPECTIVE TILT & RENDERING
+# ==============================================================================
 func _process(delta: float) -> void:
 	_time += delta
-	var target_tilt := Vector2(
-		clampf((_pointer_pos.x - VIEW_W * 0.5) / 240.0, -1.0, 1.0),
-		clampf((_pointer_pos.y - VIEW_H * 0.5) / 360.0, -1.0, 1.0)
-	)
-	_tilt = _tilt.lerp(target_tilt, minf(1.0, delta * 9.0))
-
 	if _shake_t > 0.0:
 		_shake_t = maxf(0.0, _shake_t - delta)
 
-	# Update confetti
 	for i in range(_confetti.size() - 1, -1, -1):
 		var c: Dictionary = _confetti[i]
 		c["life"] = float(c["life"]) - delta
@@ -1056,154 +1093,168 @@ func _process(delta: float) -> void:
 		c["vel"] = Vector2(c["vel"]) + Vector2(0.0, 680.0 * delta)
 		c["pos"] = Vector2(c["pos"]) + Vector2(c["vel"]) * delta
 
+	var ptr_norm := Vector2(
+		clampf((_pointer_pos.x - VIEW_W * 0.5) / 220.0, -1.0, 1.0),
+		clampf((_pointer_pos.y - VIEW_H * 0.5) / 340.0, -1.0, 1.0)
+	)
+
 	if _state == State.SHOP:
-		_shop_pack_mat.set_shader_parameter("tilt", _tilt)
-		_shop_pack_rect.position.y = 26.0 + sin(_time * 2.4) * 5.0
-		_shop_pack_rect.rotation = _tilt.x * 0.055
-		_shop_pack_rect.scale = Vector2(1.0 - absf(_tilt.x) * 0.04, 1.0)
+		var target_r := Vector2(-ptr_norm.y * 0.30 + sin(_time * 1.4) * 0.05, ptr_norm.x * 0.36 + cos(_time * 1.1) * 0.06)
+		_shop_rot = _shop_rot.lerp(target_r, minf(1.0, delta * 9.0))
+		_shop_pack_mat.set_shader_parameter("rot", _shop_rot)
+		_shop_pack_rect.position.y = 10.0 + sin(_time * 2.2) * 5.0
 
 	elif _state == State.TEAR:
-		var shake := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * (_shake_t * 28.0)
-		_tear_pack_holder.position = Vector2(138.0, 266.0 + sin(_time * 2.6) * 4.0) + shake
-		_tear_pack_holder.rotation = _tilt.x * 0.045
-		_tear_body_mat.set_shader_parameter("tilt", _tilt)
-		_tear_cap_mat.set_shader_parameter("tilt", _tilt)
-		_tear_peek_card.position.y = 54.0 - _tear_progress * 26.0
+		var target_r := Vector2(-ptr_norm.y * 0.32, ptr_norm.x * 0.38)
+		if _tearing:
+			target_r = Vector2(-0.10, -0.18 + _tear_progress * 0.36)
+		_tear_rot = _tear_rot.lerp(target_r, minf(1.0, delta * 10.0))
+		_tear_pack_mat.set_shader_parameter("rot", _tear_rot)
+		var shake := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * (_shake_t * 24.0)
+		_pack_stage.position = Vector2(100.0, 224.0 + sin(_time * 2.3) * 4.0) + shake
 
-		if not _tear_burst:
-			_tear_cap_rect.position = Vector2(_tear_progress * 10.0, -_tear_progress * 14.0)
-			_tear_cap_rect.rotation = -_tear_progress * 0.16
-		else:
-			_cap_vel.y += 1100.0 * delta
-			_cap_offset += _cap_vel * delta
-			_cap_rot += delta * 7.5
-			_tear_cap_rect.position = _cap_offset
-			_tear_cap_rect.rotation = _cap_rot
-			_tear_cap_rect.modulate.a = clampf(_burst_timer / 0.42, 0.0, 1.0)
-			_burst_timer -= delta
-			if _burst_timer <= 0.0:
-				_enter_reveal()
+	elif _state == State.EJECTING:
+		_eject_t = minf(1.0, _eject_t + delta / 0.62)
+		var ease_out := 1.0 - pow(1.0 - _eject_t, 3.0)
 
-	elif _state == State.REVEAL:
-		for i in range(_rolled_cards.size()):
-			var pull: Dictionary = _rolled_cards[i]
-			var cn: Dictionary = _reveal_card_nodes[i]
-			var root: Control = cn["root"]
-			var target_pos := Vector2(float(cn["base_x"]), float(cn["base_y"]) + sin(_time * 2.2 + float(i) * 1.1) * 4.5)
+		# Cap flies up & spins off
+		_cap_fly_vel.y += 1200.0 * delta
+		_cap_fly_pos += _cap_fly_vel * delta
+		_cap_fly_rot += delta * 8.0
+		_tear_peel_strip.position = _cap_fly_pos
+		_tear_peel_strip.rotation = _cap_fly_rot
+		_tear_peel_strip.modulate.a = clampf(1.0 - _eject_t * 1.8, 0.0, 1.0)
 
-			# Staggered elastic arc ejection from pack mouth!
-			if float(pull["launch_delay"]) > 0.0:
-				pull["launch_delay"] = maxf(0.0, float(pull["launch_delay"]) - delta)
-				root.position = Vector2(189.0, 620.0)
-				root.scale = Vector2(0.35, 0.35)
+		# Empty foil pack slides down & fades out gracefully!
+		_pack_stage.position = Vector2(100.0, lerpf(224.0, 760.0, _eject_t * _eject_t))
+		_pack_stage.modulate.a = clampf(1.0 - _eject_t * 1.35, 0.0, 1.0)
+		_tear_pack_mat.set_shader_parameter("rot", Vector2(0.18 * _eject_t, 0.0))
+
+		# Card stack rises & blooms into center hero showcase!
+		for i in range(_card_entries.size()):
+			var e: Dictionary = _card_entries[i]
+			var disp: TextureRect = e["disp"]
+			var depth := float(i)
+			var target_p := Vector2(70.0, 208.0 + depth * 16.0)
+			var start_p := Vector2(70.0, 360.0 + depth * 8.0)
+			disp.position = start_p.lerp(target_p, ease_out)
+			var sc := lerpf(0.72, 1.0 - depth * 0.06, ease_out)
+			disp.scale = Vector2(sc, sc)
+			disp.rotation = lerpf(0.0, (depth * 0.025) * (1.0 if i % 2 == 1 else -1.0), ease_out)
+			disp.modulate = Color(1, 1, 1, clampf(_eject_t * 2.2, 0.0, 1.0))
+
+		if _eject_t >= 1.0:
+			_enter_stack_mode()
+
+	elif _state == State.STACK:
+		var desired_rot := Vector2(-ptr_norm.y * 0.36, ptr_norm.x * 0.42)
+		if _dragging_card:
+			desired_rot = Vector2(clampf(-_drag_offset.y / 260.0 * 0.38, -0.40, 0.40), clampf(_drag_offset.x / 180.0 * 0.48, -0.48, 0.48))
+		_top_card_rot = _top_card_rot.lerp(desired_rot, minf(1.0, delta * 12.0))
+
+		for i in range(_card_entries.size()):
+			var e: Dictionary = _card_entries[i]
+			var disp: TextureRect = e["disp"]
+			var mat: ShaderMaterial = e["mat"]
+			if bool(e["swiped"]):
+				e["fly_pos"] = Vector2(e["fly_pos"]) + Vector2(e["fly_vel"]) * delta
+				e["fly_vel"] = Vector2(e["fly_vel"]) + Vector2(0.0, 920.0 * delta)
+				e["fly_alpha"] = maxf(0.0, float(e["fly_alpha"]) - delta * 2.6)
+				disp.position = Vector2(e["fly_pos"])
+				disp.rotation += float(e["fly_rot"]) * delta
+				disp.modulate.a = float(e["fly_alpha"])
+				disp.visible = float(e["fly_alpha"]) > 0.02
 				continue
-			var lt := float(pull["launch_t"])
-			if lt < 1.0:
-				lt = minf(1.0, lt + delta * 3.1)
-				pull["launch_t"] = lt
-				var ease_out := 1.0 - pow(1.0 - lt, 3.0)
-				var start_p := Vector2(189.0, 600.0)
-				var cur_p := start_p.lerp(target_pos, ease_out)
-				cur_p.y -= sin(ease_out * PI) * 95.0
-				root.position = cur_p
-				var sc_e := lerpf(0.38, 1.0, ease_out)
-				root.scale = Vector2(sc_e, sc_e)
-				root.rotation = lerpf((float(i) - 1.0) * 0.32, _tilt.x * 0.035, ease_out)
-				continue
 
-			# Epic / Legendary suspense charge-up rumble!
-			if bool(pull["suspense_active"]):
-				pull["suspense_t"] = float(pull["suspense_t"]) - delta
-				var jib := Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
-				root.position = target_pos + jib
-				root.scale = Vector2(1.07, 1.07)
-				if float(pull["suspense_t"]) <= 0.0:
-					_flip_card(i)
+			var depth := i - _stack_index
+			if depth < 0:
 				continue
+			var target_sc := maxf(0.84, 1.0 - float(depth) * 0.065)
+			var target_pos := Vector2(70.0, 208.0 + float(depth) * 18.0 + sin(_time * 2.1 + float(i)) * 3.5)
+			var target_rz := (float(depth) * 0.032) * (1.0 if i % 2 == 1 else -1.0)
+			if depth == 0 and _dragging_card:
+				target_pos += _drag_offset
+				target_rz = clampf(_drag_offset.x * 0.0014, -0.26, 0.26)
 
-			var anim := float(pull["flip_anim"])
-			if bool(pull["flipped"]) and anim < 1.0:
-				anim = minf(1.0, anim + delta * 3.8)
-				pull["flip_anim"] = anim
-				var sx := absf(cos(anim * PI))
-				root.scale = Vector2(maxf(0.04, sx), 1.0 + sin(anim * PI) * 0.08)
-				var show_front := anim >= 0.5
-				cn["back"].visible = not show_front
-				cn["front"].visible = show_front
+			disp.position = disp.position.lerp(target_pos, minf(1.0, delta * (22.0 if (depth == 0 and _dragging_card) else 12.0)))
+			var cur_sc := lerpf(disp.scale.x, target_sc, minf(1.0, delta * 12.0))
+			disp.scale = Vector2(cur_sc, cur_sc)
+			disp.rotation = lerpf(disp.rotation, target_rz, minf(1.0, delta * 14.0))
+			disp.modulate = Color.WHITE if depth == 0 else Color(0.95, 0.93, 0.90, 1.0)
+
+			if depth == 0:
+				mat.set_shader_parameter("rot", _top_card_rot)
 			else:
-				root.scale = Vector2(1.0 - absf(_tilt.x) * 0.03, 1.0)
+				mat.set_shader_parameter("rot", Vector2(0.05, sin(_time + float(i)) * 0.06))
 
-			root.position = target_pos
-			root.rotation = _tilt.x * 0.035
-			if bool(pull["flipped"]):
-				var hmat: ShaderMaterial = cn["holo_mat"]
-				hmat.set_shader_parameter("tilt", _tilt)
-				var hrect: TextureRect = cn["hero_rect"]
-				hrect.position = Vector2(23.0 - _tilt.x * 6.0, 41.0 - _tilt.y * 5.0)
+	elif _state == State.SUMMARY:
+		var sum_rot := Vector2(-ptr_norm.y * 0.28, ptr_norm.x * 0.34)
+		for i in range(_card_entries.size()):
+			var e: Dictionary = _card_entries[i]
+			var disp: TextureRect = e["disp"]
+			var mat: ShaderMaterial = e["mat"]
+			var tp: Vector2 = e["sum_pos"] + Vector2(0.0, sin(_time * 2.1 + float(i) * 1.1) * 4.0)
+			disp.position = disp.position.lerp(tp, minf(1.0, delta * 10.0))
+			var sc := lerpf(disp.scale.x, 0.54, minf(1.0, delta * 10.0))
+			disp.scale = Vector2(sc, sc)
+			mat.set_shader_parameter("rot", sum_rot)
 
 		if _inspect_idx >= 0 and _inspect_backdrop.visible:
-			var auto_wobble := Vector2(sin(_time * 1.4) * 0.15, cos(_time * 1.1) * 0.1)
-			var t := _inspect_tilt + auto_wobble * 0.35
-			_inspect_foil_mat.set_shader_parameter("tilt", t)
-			_inspect_card.rotation = t.x * 0.06
-			_inspect_card.scale = Vector2(1.0 - absf(t.x) * 0.045, 1.0 - absf(t.y) * 0.03)
-			_inspect_hero_rect.position = Vector2(68.0 - t.x * 12.0, 72.0 - t.y * 10.0)
+			var wobble := Vector2(sin(_time * 1.2) * 0.06, cos(_time * 0.9) * 0.07)
+			_inspect_card_mat.set_shader_parameter("rot", _inspect_rot + wobble)
 
 	queue_redraw()
 
 func _draw() -> void:
-	# Warm sunlit cozy parchment backdrop
+	# Cozy sunlit parchment studio background
 	draw_rect(Rect2(0.0, 0.0, VIEW_W, VIEW_H), Color("#f6ebd2"))
 	draw_rect(Rect2(0.0, 0.0, VIEW_W, 240.0), Color("#fbf3de"))
 
-	# Subtle sunburst stripes in TEAR / REVEAL
-	if _state == State.TEAR or _state == State.REVEAL:
-		var center := Vector2(270.0, 450.0)
+	if _state != State.SHOP:
+		# Soft rotating radial studio sunburst
+		var center := Vector2(270.0, 468.0)
+		var ray_col := Color(1.0, 0.96, 0.78, 0.32)
+		if _state == State.STACK and _stack_index < _card_entries.size():
+			var rkey: String = _card_entries[_stack_index]["pull"]["rarity"]
+			if rkey == "legendary":
+				ray_col = Color(1.0, 0.86, 0.38, 0.36)
+			elif rkey == "epic":
+				ray_col = Color(0.96, 0.62, 0.78, 0.30)
+			elif rkey == "rare":
+				ray_col = Color(0.45, 0.82, 0.98, 0.26)
 		for i in range(12):
-			var a0 := float(i) * TAU / 12.0 + _time * 0.22
+			var a0 := float(i) * TAU / 12.0 + _time * 0.20
 			var a1 := a0 + 0.22
 			var pts := PackedVector2Array([
 				center,
 				center + Vector2.from_angle(a0) * 650.0,
 				center + Vector2.from_angle(a1) * 650.0,
 			])
-			draw_colored_polygon(pts, Color(1.0, 0.96, 0.78, 0.28))
+			draw_colored_polygon(pts, ray_col)
 
-	# Draw tear guide seam line & progress indicator in TEAR state
-	if _state == State.TEAR and not _tear_burst:
-		var sy := _tear_pack_holder.position.y + roundf(404.0 * SEAM_RATIO)
-		var x0 := _tear_pack_holder.position.x + 8.0
-		var x1 := _tear_pack_holder.position.x + 256.0
+	# Interactive tear seam guide line in TEAR state
+	if _state == State.TEAR:
+		var sy := _pack_stage.position.y + 104.0
+		var x0 := 142.0
+		var x1 := 398.0
 		for seg in range(12):
-			var sx0 := lerpf(x0, x1, float(seg) / 12.0)
-			var sx1 := lerpf(x0, x1, (float(seg) + 0.55) / 12.0)
-			var col := Color("#fff3a8") if (float(seg) / 12.0) > _tear_progress else Color("#ff9f1c")
-			draw_line(Vector2(sx0, sy), Vector2(sx1, sy), col, 4.0)
-		# Moving rip handle dot
+			var f0 := float(seg) / 12.0
+			var f1 := (float(seg) + 0.56) / 12.0
+			var col := Color("#fff6bd") if f0 > _tear_progress else Color("#ff9f1c")
+			draw_line(Vector2(lerpf(x0, x1, f0), sy), Vector2(lerpf(x0, x1, f1), sy), col, 4.0)
 		var hx := lerpf(x0, x1, _tear_progress)
-		var pulse := 14.0 + sin(_time * 8.0) * 3.0
-		draw_circle(Vector2(hx, sy), pulse, Color(1.0, 0.88, 0.4, 0.45))
+		var pulse := 15.0 + sin(_time * 8.0) * 3.0
+		draw_circle(Vector2(hx, sy), pulse, Color(1.0, 0.88, 0.4, 0.48))
 		draw_circle(Vector2(hx, sy), 9.0, Color("#fffdf2"))
 		draw_arc(Vector2(hx, sy), 9.0, 0.0, TAU, 16, Color("#3d261c"), 3.0)
 
-	# Vertical rarity light pillars & Suspense Charge Rings in REVEAL state
-	if _state == State.REVEAL:
-		for i in range(_rolled_cards.size()):
-			var pull: Dictionary = _rolled_cards[i]
-			var rkey: String = pull["rarity"]
-			var rtheme: Dictionary = GameState.RARITY_THEMES[rkey]
-			var cx := 16.0 + i * 173.0 + 81.0
-			var col := Color(rtheme["border"])
-			var alpha := 0.16 if not bool(pull["flipped"]) else (0.36 if rkey == "legendary" else 0.24)
-			if rkey == "epic" or rkey == "legendary" or bool(pull["flipped"]):
-				draw_rect(Rect2(cx - 56.0, 180.0, 112.0, 560.0), Color(col.r, col.g, col.b, alpha * 0.55))
-				draw_rect(Rect2(cx - 28.0, 180.0, 56.0, 560.0), Color(col.r, col.g, col.b, alpha))
-			if bool(pull["suspense_active"]):
-				var ring_r := 76.0 + sin(_time * 28.0) * 14.0
-				draw_arc(Vector2(cx, 434.0), ring_r, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.88), 6.0)
-				draw_arc(Vector2(cx, 434.0), ring_r * 0.72, 0.0, TAU, 24, Color(1.0, 0.98, 0.85, 0.92), 3.0)
+	# Soft floor shadow beneath active card stack
+	if _state == State.STACK and _stack_index < _card_entries.size():
+		draw_set_transform(Vector2(270.0, 742.0), 0.0, Vector2(1.0, 0.20))
+		draw_circle(Vector2.ZERO, 136.0, Color(0.28, 0.20, 0.14, 0.22))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Draw confetti particles on top
+	# Confetti bursts on top
 	for c in _confetti:
 		var pos: Vector2 = c["pos"]
 		var sz: float = c["size"]

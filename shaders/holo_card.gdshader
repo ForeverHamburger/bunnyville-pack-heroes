@@ -1,76 +1,152 @@
 shader_type canvas_item;
 
-// holo.yashb.xyz / Pokémon TCG Pocket inspired 2D-to-3D Holographic Card Shader for Godot 4
-// Stage 3 Upgrade: Diamond Starlight Grating Mask + Dual Counter-Traveling Rainbow Bands +
-// Pixel-Snapped Micro Glitter + Soft Specular Glare (never blows out pastel cream cards!)
+// True 3D Ray-Plane Perspective + Physical Collector-Card Holographic Foil Shader
+// Inspired by holo.yashb.xyz / Pokemon TCG Pocket.
+// Uses vertex varying v_modulate (NEVER multiplies by pre-sampled fragment COLOR!)
+// so there is ZERO double-vision ghosting and razor-sharp whole-card 3D perspective!
 
-uniform vec2 tilt = vec2(0.0, 0.0);
-uniform float foil_strength : hint_range(0.0, 1.5) = 0.85;
-uniform float sparkle_strength : hint_range(0.0, 1.5) = 0.75;
-uniform vec4 rarity_tint : source_color = vec4(1.0, 0.82, 0.35, 1.0);
+uniform vec2 rot = vec2(0.0, 0.0); // (rot_x pitch, rot_y yaw) in radians
+uniform int holo_tier = 1;         // 0=Common, 1=Rare, 2=Epic, 3=Legendary
+uniform vec4 rarity_tint : source_color = vec4(1.0, 0.82, 0.32, 1.0);
 uniform float time_offset = 0.0;
+uniform float card_scale = 1.0;
+
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
+	p = fract(p * vec2(234.34, 435.345));
+	p += dot(p, p + 34.23);
 	return fract(p.x * p.y);
 }
 
-vec3 rainbow_spectrum(float t) {
-	vec3 a = vec3(0.75, 0.75, 0.80);
-	vec3 b = vec3(0.25, 0.25, 0.22);
+// Vivid silky pastel-rainbow diffraction spectrum (holo.yashb.xyz style)
+vec3 holo_spectrum(float x) {
+	vec3 a = vec3(0.58, 0.60, 0.70);
+	vec3 b = vec3(0.42, 0.38, 0.30);
 	vec3 c = vec3(1.0, 1.0, 1.0);
-	vec3 d = vec3(0.02, 0.33, 0.67);
-	return a + b * cos(6.28318 * (c * t + d));
+	vec3 d = vec3(0.04, 0.33, 0.67);
+	return a + b * cos(6.28318 * (c * x + d));
+}
+
+// Fine organic circular stardust sparkles (NEVER blocky squares!)
+float fine_stardust(vec2 uv, vec2 tilt_dir, float density) {
+	vec2 grid = uv * vec2(density, density * 1.48);
+	vec2 id = floor(grid);
+	vec2 gv = fract(grid) - 0.5;
+	float h = hash21(id);
+	if (h < 0.88) {
+		return 0.0;
+	}
+	vec2 offset = vec2(hash21(id + 13.7) - 0.5, hash21(id + 71.3) - 0.5) * 0.44;
+	float dist = length(gv - offset);
+	float dot_mask = smoothstep(0.24, 0.04, dist);
+	float phase = h * 31.4 + dot(tilt_dir, vec2(12.0, 9.5)) + TIME * 1.8;
+	float twinkle = pow(max(0.0, sin(phase)), 5.0);
+	return dot_mask * twinkle;
 }
 
 void fragment() {
-	vec2 centered = UV - 0.5;
-	float persp = 1.0 + (centered.x * tilt.x * 0.22 + centered.y * tilt.y * 0.22);
-	vec2 uv = centered / persp + 0.5;
+	vec2 p = (UV - 0.5) / max(0.001, card_scale);
+	float fov_z = 2.6;
+
+	float cx = cos(rot.x);
+	float sx = sin(rot.x);
+	float cy = cos(rot.y);
+	float sy = sin(rot.y);
+
+	vec3 ro = vec3(0.0, 0.0, -fov_z);
+	vec3 rd = normalize(vec3(p.x, p.y, fov_z));
+
+	// Inverse Y rotation (-rot.y)
+	vec3 ro1 = vec3(ro.x * cy - ro.z * sy, ro.y, ro.x * sy + ro.z * cy);
+	vec3 rd1 = vec3(rd.x * cy - rd.z * sy, rd.y, rd.x * sy + rd.z * cy);
+
+	// Inverse X rotation (-rot.x)
+	vec3 ro2 = vec3(ro1.x, ro1.y * cx + ro1.z * sx, -ro1.y * sx + ro1.z * cx);
+	vec3 rd2 = vec3(rd1.x, rd1.y * cx + rd1.z * sx, -rd1.y * sx + rd1.z * cx);
+
+	if (abs(rd2.z) < 0.0001) {
+		discard;
+	}
+	float t_hit = -ro2.z / rd2.z;
+	if (t_hit <= 0.0) {
+		discard;
+	}
+	vec3 hit = ro2 + rd2 * t_hit;
+	vec2 uv = hit.xy + 0.5;
 
 	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
 		discard;
 	}
 
-	vec4 base = texture(TEXTURE, uv) * COLOR;
-	float t = TIME * 0.35 + time_offset;
+	vec4 tex = texture(TEXTURE, uv);
+	if (tex.a < 0.02) {
+		discard;
+	}
 
-	// Dual counter-traveling diagonal rainbow diffraction bands
-	float diag_a = (uv.x * 1.65 + uv.y * 1.15) + dot(tilt, vec2(0.88, 0.58)) + t * 0.42;
-	float diag_b = (uv.x * 1.25 - uv.y * 1.55) - dot(tilt, vec2(0.68, -0.78)) - t * 0.28;
-	vec3 holo_a = rainbow_spectrum(diag_a);
-	vec3 holo_b = rainbow_spectrum(diag_b + 0.35);
+	// Normalized interior card coordinates (card occupies [0.12..0.88] x [0.10..0.90])
+	vec2 cuv = clamp((uv - vec2(0.12, 0.10)) / vec2(0.76, 0.80), 0.0, 1.0);
+	vec2 tilt_n = vec2(rot.y, -rot.x) * 2.5;
+	float tilt_amt = clamp(length(tilt_n), 0.0, 1.4);
 
-	float band_a = pow(max(0.0, 1.0 - abs(fract(diag_a * 0.9) - 0.5) * 3.4), 2.0);
-	float band_b = pow(max(0.0, 1.0 - abs(fract(diag_b * 1.1) - 0.5) * 3.8), 2.2);
+	// Protect crisp dark outlines & ink text while shining vividly on paper/foil
+	float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float ink_protect = smoothstep(0.24, 0.56, lum);
 
-	// Stage 3: Diamond holographic foil grating texture (like real collector cards!)
-	vec2 dgrid = fract(vec2(uv.x * 18.0 + uv.y * 26.0, uv.x * 18.0 - uv.y * 26.0));
-	float diamond = smoothstep(0.08, 0.0, min(abs(dgrid.x - 0.5), abs(dgrid.y - 0.5)));
-	float grating_shine = diamond * (0.22 + 0.55 * (band_a + band_b));
+	vec3 rgb = tex.rgb;
+	float t = TIME * 0.28 + time_offset;
 
-	vec3 foil_col = mix(holo_a, holo_b, 0.45) * (0.30 + band_a * 0.58 + band_b * 0.45 + grating_shine * 0.45);
-	foil_col = mix(foil_col, rarity_tint.rgb, 0.20);
+	// 1. Physical Specular Glass Glare Sweep
+	vec2 glare_center = vec2(0.5 - tilt_n.x * 0.42, 0.5 - tilt_n.y * 0.42);
+	float g_dist = length((cuv - glare_center) * vec2(1.0, 1.42));
+	float spec_spot = smoothstep(0.66, 0.0, g_dist) * (0.10 + tilt_amt * 0.18);
+	float diag_sweep = (cuv.x * 0.85 + cuv.y * 0.55) - (tilt_n.x * 0.50 + tilt_n.y * 0.36);
+	float gloss_bar = pow(max(0.0, 1.0 - abs(fract(diag_sweep * 0.65 + 0.5) - 0.5) * 4.4), 3.0) * (0.10 + tilt_amt * 0.16);
 
-	// Crisp pixel-snapped micro glitter grid
-	vec2 glitter_cell = floor(uv * vec2(44.0, 68.0));
-	float rnd = hash21(glitter_cell);
-	float sparkle_angle = sin((rnd * 12.0) + tilt.x * 7.8 + tilt.y * 6.2 + TIME * 2.4);
-	float sparkle = step(0.87, rnd) * smoothstep(0.75, 0.99, sparkle_angle) * sparkle_strength;
+	// 2. Silky Rainbow Holographic Foil Diffraction (tier-scaled: Rare / Epic / Legendary)
+	if (holo_tier >= 1) {
+		float d1 = (cuv.x * 1.50 + cuv.y * 1.05) + dot(tilt_n, vec2(0.82, 0.55)) + t * 0.38;
+		float d2 = (cuv.x * 1.20 - cuv.y * 1.50) - dot(tilt_n, vec2(0.60, -0.72)) - t * 0.24;
 
-	// Radial specular glare spotlight following tilt
-	vec2 glare_pos = vec2(0.5 + tilt.x * 0.38, 0.5 + tilt.y * 0.38);
-	float glare_dist = length((uv - glare_pos) * vec2(1.0, 1.35));
-	float glare = smoothstep(0.62, 0.0, glare_dist) * (0.16 + length(tilt) * 0.28);
+		vec3 spec1 = holo_spectrum(d1);
+		vec3 spec2 = holo_spectrum(d2 + 0.33);
+		float wave1 = pow(max(0.0, 1.0 - abs(fract(d1 * 0.85) - 0.5) * 3.0), 2.0);
+		float wave2 = pow(max(0.0, 1.0 - abs(fract(d2 * 0.95) - 0.5) * 3.3), 2.2);
 
-	// Edge rim catchlight
-	float edge = smoothstep(0.42, 0.50, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+		float grating = 0.0;
+		if (holo_tier >= 2) {
+			vec2 dg = fract(vec2(cuv.x * 24.0 + cuv.y * 34.0, cuv.x * 24.0 - cuv.y * 34.0));
+			float dline = smoothstep(0.11, 0.0, min(abs(dg.x - 0.5), abs(dg.y - 0.5)));
+			grating = dline * (0.24 + 0.58 * (wave1 + wave2));
+		}
 
-	vec3 final_rgb = mix(base.rgb, foil_col, clamp(foil_strength * (0.24 + length(tilt) * 0.24 + grating_shine * 0.14), 0.0, 0.56));
-	final_rgb = mix(final_rgb, vec3(1.0, 0.99, 0.94), glare * 0.42);
-	final_rgb += (rarity_tint.rgb * 0.5 + vec3(0.5)) * sparkle * 0.88;
-	final_rgb = mix(final_rgb, rarity_tint.rgb, edge * clamp(foil_strength, 0.0, 1.0) * 0.46);
+		float tier_str = (holo_tier == 1) ? 0.28 : ((holo_tier == 2) ? 0.42 : 0.56);
+		float holo_blend = clamp(tier_str * (0.48 + tilt_amt * 0.52) * (0.38 + wave1 * 0.65 + wave2 * 0.48 + grating * 0.38), 0.0, 0.62);
+		vec3 holo_col = mix(spec1, spec2, 0.46);
+		holo_col = mix(holo_col, rarity_tint.rgb, 0.18);
+		rgb = mix(rgb, rgb * (0.46 + holo_col * 1.08), holo_blend * ink_protect);
 
-	COLOR = vec4(final_rgb, base.a);
+		// Fine twinkling stardust particles (clean tiny stars, ZERO square blocks!)
+		float dust_str = (holo_tier == 1) ? 0.48 : ((holo_tier == 2) ? 0.78 : 1.12);
+		float dust = fine_stardust(cuv, tilt_n, 48.0) + fine_stardust(cuv + 0.19, -tilt_n * 0.8, 70.0) * 0.72;
+		vec3 spark_col = mix(vec3(1.0, 0.99, 0.93), rarity_tint.rgb * 0.6 + vec3(0.4), 0.42);
+		rgb += spark_col * dust * dust_str * (0.50 + tilt_amt * 0.65) * ink_protect;
+	}
+
+	// 3. Metallic Foil Border Catchlight
+	float border_d = max(abs(cuv.x - 0.5), abs(cuv.y - 0.5));
+	float rim = smoothstep(0.43, 0.495, border_d) * (0.22 + tilt_amt * 0.48);
+	float rim_shine = pow(max(0.0, sin((cuv.x + cuv.y) * 9.5 + tilt_n.x * 5.2 + tilt_n.y * 4.2)), 3.5);
+	rgb = mix(rgb, mix(vec3(1.0, 0.98, 0.90), rarity_tint.rgb, 0.50), rim * rim_shine * 0.60);
+
+	// 4. Subtle 3D directional lighting & satin glare sweep
+	float shade = 1.0 + dot(cuv - 0.5, -tilt_n) * 0.15;
+	rgb *= clamp(shade, 0.87, 1.13);
+	rgb = mix(rgb, vec3(1.0, 0.995, 0.96), (spec_spot + gloss_bar) * (0.50 + ink_protect * 0.50));
+
+	COLOR = vec4(rgb, tex.a) * v_modulate;
 }
