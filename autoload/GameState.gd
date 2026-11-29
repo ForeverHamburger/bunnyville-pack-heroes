@@ -1,6 +1,6 @@
 extends Node
 
-## Complete data-driven progression, 6 woodland heroes, 3 packs, 19 constellation talents, and persistent save.
+## Complete data-driven progression, 6 woodland heroes, 3 packs, 25 constellation talents (incl. 6 Hero Mechanic Keystones), and persistent save.
 
 signal state_changed
 
@@ -76,29 +76,39 @@ const PACK_DEFS := [
 
 const TALENT_DEFS := [
 	# CENTER CORE
-	{ "id": "core_spark", "name": "晨曦星核", "icon": "★", "x": 0.0, "y": 0.0, "max": 3, "cost": 3, "mult": 1.9, "parents": [], "color": Color("#ffca4b"), "branch": "core" },
-	# NORTH: CHRONOS
-	{ "id": "time_1", "name": "林间沙漏", "icon": "时", "x": -72.0, "y": -132.0, "max": 4, "cost": 5, "mult": 1.75, "parents": ["core_spark"], "color": Color("#5cc8ff"), "branch": "chronos" },
-	{ "id": "haste_1", "name": "微风符文", "icon": "风", "x": 76.0, "y": -132.0, "max": 5, "cost": 5, "mult": 1.7, "parents": ["core_spark"], "color": Color("#5cc8ff"), "branch": "chronos" },
-	{ "id": "time_2", "name": "晴空延展", "icon": "延", "x": -108.0, "y": -272.0, "max": 3, "cost": 14, "mult": 1.9, "parents": ["time_1"], "color": Color("#38bdf8"), "branch": "chronos" },
-	{ "id": "frenzy", "name": "连斩欢跃", "icon": "连", "x": 84.0, "y": -276.0, "max": 4, "cost": 12, "mult": 1.85, "parents": ["haste_1"], "color": Color("#38bdf8"), "branch": "chronos" },
-	# EAST: WAR
-	{ "id": "dmg_1", "name": "淬光锋芒", "icon": "锋", "x": 156.0, "y": -28.0, "max": 5, "cost": 4, "mult": 1.65, "parents": ["core_spark"], "color": Color("#ff7b5c"), "branch": "war" },
-	{ "id": "crit_1", "name": "敏锐直觉", "icon": "暴", "x": 292.0, "y": -104.0, "max": 5, "cost": 8, "mult": 1.75, "parents": ["dmg_1"], "color": Color("#ff7b5c"), "branch": "war" },
-	{ "id": "crit_splash", "name": "暴击星爆", "icon": "爆", "x": 304.0, "y": 52.0, "max": 4, "cost": 12, "mult": 1.9, "parents": ["dmg_1"], "color": Color("#f06565"), "branch": "war" },
-	{ "id": "starfall", "name": "开局星陨", "icon": "陨", "x": 436.0, "y": -28.0, "max": 3, "cost": 18, "mult": 2.1, "parents": ["crit_1", "crit_splash"], "color": Color("#ff9f1c"), "branch": "war" },
-	# SOUTH: GREED
-	{ "id": "magnet_1", "name": "蒲公英磁核", "icon": "磁", "x": -72.0, "y": 136.0, "max": 5, "cost": 4, "mult": 1.65, "parents": ["core_spark"], "color": Color("#ffca4b"), "branch": "greed" },
-	{ "id": "gold_1", "name": "丰收金币", "icon": "金", "x": 76.0, "y": 136.0, "max": 5, "cost": 5, "mult": 1.7, "parents": ["core_spark"], "color": Color("#ffca4b"), "branch": "greed" },
-	{ "id": "crystal_1", "name": "露珠共鸣", "icon": "晶", "x": -148.0, "y": 272.0, "max": 5, "cost": 8, "mult": 1.75, "parents": ["magnet_1"], "color": Color("#4ec5ff"), "branch": "greed" },
-	{ "id": "mimic_rate", "name": "宝箱嗅觉", "icon": "箱", "x": 16.0, "y": 292.0, "max": 4, "cost": 11, "mult": 1.85, "parents": ["magnet_1", "gold_1"], "color": Color("#f0b132"), "branch": "greed" },
-	{ "id": "magnet_2", "name": "旋风引力", "icon": "引", "x": 168.0, "y": 268.0, "max": 3, "cost": 15, "mult": 1.95, "parents": ["gold_1"], "color": Color("#f5b83d"), "branch": "greed" },
-	# WEST: FORTUNE
-	{ "id": "luck_1", "name": "幸运四叶草", "icon": "运", "x": -156.0, "y": -28.0, "max": 5, "cost": 6, "mult": 1.75, "parents": ["core_spark"], "color": Color("#eb7fb0"), "branch": "fortune" },
-	{ "id": "discount", "name": "兔村会员卡", "icon": "折", "x": -296.0, "y": 56.0, "max": 4, "cost": 9, "mult": 1.85, "parents": ["luck_1"], "color": Color("#c084fc"), "branch": "fortune" },
-	{ "id": "squad_aura", "name": "伙伴羁绊", "icon": "羁", "x": -292.0, "y": -104.0, "max": 4, "cost": 10, "mult": 1.85, "parents": ["luck_1"], "color": Color("#ff8fb1"), "branch": "fortune" },
-	{ "id": "bonus_card", "name": "命运回响", "icon": "双", "x": -432.0, "y": 36.0, "max": 3, "cost": 16, "mult": 2.0, "parents": ["discount"], "color": Color("#d966c4"), "branch": "fortune" },
-	{ "id": "legend_pity", "name": "晨曦天命", "icon": "命", "x": -432.0, "y": -92.0, "max": 3, "cost": 20, "mult": 2.1, "parents": ["squad_aura"], "color": Color("#ffca4b"), "branch": "fortune" },
+	{ "id": "core_spark", "name": "晨曦星核", "icon": "★", "x": 0.0, "y": 0.0, "max": 3, "cost": 3, "mult": 1.9, "parents": [], "color": Color("#ffca4b"), "branch": "core", "is_keystone": false, "hero_id": "" },
+
+	# NORTH: CHRONOS (时光星轨 + 狐狸游侠/猫头鹰法师 英雄机制觉醒)
+	{ "id": "time_1", "name": "林间沙漏", "icon": "时", "x": -96.0, "y": -136.0, "max": 4, "cost": 5, "mult": 1.75, "parents": ["core_spark"], "color": Color("#5cc8ff"), "branch": "chronos", "is_keystone": false, "hero_id": "" },
+	{ "id": "haste_1", "name": "微风符文", "icon": "风", "x": 96.0, "y": -136.0, "max": 5, "cost": 5, "mult": 1.7, "parents": ["core_spark"], "color": Color("#5cc8ff"), "branch": "chronos", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_fox_shatter", "name": "极霜碎裂弹", "icon": "霜", "x": -204.0, "y": -252.0, "max": 1, "cost": 12, "mult": 1.0, "parents": ["time_1"], "color": Color("#5ce1ff"), "branch": "chronos", "is_keystone": true, "hero_id": "fox_ranger" },
+	{ "id": "time_2", "name": "晴空延展", "icon": "延", "x": -74.0, "y": -302.0, "max": 3, "cost": 14, "mult": 1.9, "parents": ["time_1"], "color": Color("#38bdf8"), "branch": "chronos", "is_keystone": false, "hero_id": "" },
+	{ "id": "frenzy", "name": "连斩欢跃", "icon": "连", "x": 74.0, "y": -302.0, "max": 4, "cost": 12, "mult": 1.85, "parents": ["haste_1"], "color": Color("#38bdf8"), "branch": "chronos", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_owl_overload", "name": "雷暴过载域", "icon": "雷", "x": 204.0, "y": -252.0, "max": 1, "cost": 16, "mult": 1.0, "parents": ["haste_1"], "color": Color("#4de3c1"), "branch": "chronos", "is_keystone": true, "hero_id": "owl_mage" },
+
+	# EAST: WAR (战意星轨 + 白兔骑士/小熊猫炼金 英雄机制觉醒)
+	{ "id": "dmg_1", "name": "淬光锋芒", "icon": "锋", "x": 156.0, "y": 0.0, "max": 5, "cost": 4, "mult": 1.65, "parents": ["core_spark"], "color": Color("#ff7b5c"), "branch": "war", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_bunny_whirl", "name": "回旋晴空斩", "icon": "旋", "x": 292.0, "y": -126.0, "max": 1, "cost": 10, "mult": 1.0, "parents": ["dmg_1"], "color": Color("#5cc8ff"), "branch": "war", "is_keystone": true, "hero_id": "bunny_knight" },
+	{ "id": "crit_1", "name": "敏锐直觉", "icon": "暴", "x": 318.0, "y": 0.0, "max": 5, "cost": 8, "mult": 1.75, "parents": ["dmg_1"], "color": Color("#ff7b5c"), "branch": "war", "is_keystone": false, "hero_id": "" },
+	{ "id": "crit_splash", "name": "暴击星爆", "icon": "爆", "x": 292.0, "y": 126.0, "max": 4, "cost": 12, "mult": 1.9, "parents": ["dmg_1"], "color": Color("#f06565"), "branch": "war", "is_keystone": false, "hero_id": "" },
+	{ "id": "starfall", "name": "开局星陨", "icon": "陨", "x": 462.0, "y": -64.0, "max": 3, "cost": 18, "mult": 2.1, "parents": ["crit_1", "mech_bunny_whirl"], "color": Color("#ff9f1c"), "branch": "war", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_panda_lava", "name": "烈阳熔岩池", "icon": "熔", "x": 462.0, "y": 92.0, "max": 1, "cost": 20, "mult": 1.0, "parents": ["crit_splash"], "color": Color("#ff8a4c"), "branch": "war", "is_keystone": true, "hero_id": "red_panda" },
+
+	# SOUTH: GREED (财富星轨 + 花冠小羊 英雄机制觉醒)
+	{ "id": "magnet_1", "name": "蒲公英磁核", "icon": "磁", "x": -96.0, "y": 138.0, "max": 5, "cost": 4, "mult": 1.65, "parents": ["core_spark"], "color": Color("#ffca4b"), "branch": "greed", "is_keystone": false, "hero_id": "" },
+	{ "id": "gold_1", "name": "丰收金币", "icon": "金", "x": 96.0, "y": 138.0, "max": 5, "cost": 5, "mult": 1.7, "parents": ["core_spark"], "color": Color("#ffca4b"), "branch": "greed", "is_keystone": false, "hero_id": "" },
+	{ "id": "crystal_1", "name": "露珠共鸣", "icon": "晶", "x": -192.0, "y": 268.0, "max": 5, "cost": 8, "mult": 1.75, "parents": ["magnet_1"], "color": Color("#4ec5ff"), "branch": "greed", "is_keystone": false, "hero_id": "" },
+	{ "id": "mimic_rate", "name": "宝箱嗅觉", "icon": "箱", "x": 0.0, "y": 268.0, "max": 4, "cost": 11, "mult": 1.85, "parents": ["magnet_1", "gold_1"], "color": Color("#f0b132"), "branch": "greed", "is_keystone": false, "hero_id": "" },
+	{ "id": "magnet_2", "name": "旋风引力", "icon": "引", "x": 192.0, "y": 268.0, "max": 3, "cost": 15, "mult": 1.95, "parents": ["gold_1"], "color": Color("#f5b83d"), "branch": "greed", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_lamb_nova", "name": "圣光星陨阵", "icon": "圣", "x": 0.0, "y": 408.0, "max": 1, "cost": 24, "mult": 1.0, "parents": ["mimic_rate"], "color": Color("#ffca4b"), "branch": "greed", "is_keystone": true, "hero_id": "lamb_oracle" },
+
+	# WEST: FORTUNE (星运星轨 + 香芋猫刺客 英雄机制觉醒)
+	{ "id": "luck_1", "name": "幸运四叶草", "icon": "运", "x": -156.0, "y": 0.0, "max": 5, "cost": 6, "mult": 1.75, "parents": ["core_spark"], "color": Color("#eb7fb0"), "branch": "fortune", "is_keystone": false, "hero_id": "" },
+	{ "id": "squad_aura", "name": "伙伴羁绊", "icon": "羁", "x": -296.0, "y": -126.0, "max": 4, "cost": 10, "mult": 1.85, "parents": ["luck_1"], "color": Color("#ff8fb1"), "branch": "fortune", "is_keystone": false, "hero_id": "" },
+	{ "id": "mech_cat_phantom", "name": "影分身连刺", "icon": "影", "x": -318.0, "y": 0.0, "max": 1, "cost": 16, "mult": 1.0, "parents": ["luck_1"], "color": Color("#b48cff"), "branch": "fortune", "is_keystone": true, "hero_id": "cat_rogue" },
+	{ "id": "discount", "name": "兔村会员卡", "icon": "折", "x": -296.0, "y": 126.0, "max": 4, "cost": 9, "mult": 1.85, "parents": ["luck_1"], "color": Color("#c084fc"), "branch": "fortune", "is_keystone": false, "hero_id": "" },
+	{ "id": "legend_pity", "name": "晨曦天命", "icon": "命", "x": -462.0, "y": -78.0, "max": 3, "cost": 20, "mult": 2.1, "parents": ["squad_aura"], "color": Color("#ffca4b"), "branch": "fortune", "is_keystone": false, "hero_id": "" },
+	{ "id": "bonus_card", "name": "命运回响", "icon": "双", "x": -462.0, "y": 78.0, "max": 3, "cost": 16, "mult": 2.0, "parents": ["discount"], "color": Color("#d966c4"), "branch": "fortune", "is_keystone": false, "hero_id": "" },
 ]
 
 var save_data: Dictionary = {}
@@ -144,12 +154,20 @@ func load_game() -> void:
 		save_data = def_data
 		return
 	save_data = def_data.merged(parsed, true)
+	if not save_data.has("heroes") or typeof(save_data["heroes"]) != TYPE_DICTIONARY:
+		save_data["heroes"] = {}
 	for id in HERO_ORDER:
 		if not save_data["heroes"].has(id):
 			save_data["heroes"][id] = { "unlocked": id == "bunny_knight", "stars": 1 if id == "bunny_knight" else 0, "copies": 0 }
 	if not bool(save_data["heroes"]["bunny_knight"]["unlocked"]):
 		save_data["heroes"]["bunny_knight"]["unlocked"] = true
 		save_data["heroes"]["bunny_knight"]["stars"] = 1
+	if not save_data.has("talents") or typeof(save_data["talents"]) != TYPE_DICTIONARY:
+		save_data["talents"] = {}
+	for t in TALENT_DEFS:
+		var tid: String = String(t["id"])
+		if not save_data["talents"].has(tid):
+			save_data["talents"][tid] = 0
 
 func save_game() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -168,6 +186,26 @@ func grant_demo_boost() -> void:
 
 func get_talent_level(tid: String) -> int:
 	return int(save_data.get("talents", {}).get(tid, 0))
+
+func has_mechanic(tid: String) -> bool:
+	return get_talent_level(tid) > 0
+
+func get_mechanic_level(tid: String) -> int:
+	return get_talent_level(tid)
+
+func is_keystone_talent(tid: String) -> bool:
+	if not talent_map.has(tid):
+		return false
+	var t: Dictionary = talent_map[tid]
+	return bool(t.get("is_keystone", false))
+
+func get_unlocked_mechanics() -> Array[String]:
+	var out: Array[String] = []
+	for t in TALENT_DEFS:
+		var tid: String = String(t["id"])
+		if bool(t.get("is_keystone", false)) and has_mechanic(tid):
+			out.append(tid)
+	return out
 
 func get_talent_cost(tid: String) -> int:
 	var t: Dictionary = talent_map[tid]
@@ -195,6 +233,12 @@ func get_talent_desc(tid: String, lv: int) -> String:
 		"squad_aura": return "每多解锁 1 位伙伴，全队总伤害 +%d%%" % [lv * 12]
 		"bonus_card": return "翻卡有 %d%% 概率获得双倍伙伴碎片" % [lv * 15]
 		"legend_pity": return "传说金卡出货权重额外 +%d%%" % [lv * 35]
+		"mech_bunny_whirl": return "【白兔骑士机制觉醒】晴空剑弧进化为 360° 旋风斩，并额外射出穿透回旋剑气（往返双段斩击）！"
+		"mech_fox_shatter": return "【狐狸游侠机制觉醒】霜花新星命中的敌人引爆 4 枚追踪冰晶碎片，冰裂追击并减速敌群！"
+		"mech_owl_overload": return "【猫头鹰法师机制觉醒】薄荷雷链末端降下落雷电环，范围麻痹控场并追加高额雷暴过载！"
+		"mech_cat_phantom": return "【香芋猫刺客机制觉醒】星屑飞刃暴击时召唤像素影分身瞬移至目标身侧补刀连刺！"
+		"mech_panda_lava": return "【小熊猫炼金机制觉醒】暖阳火瓶落地留下持续 3 秒的像素熔岩域，持续灼烧踏入敌群！"
+		"mech_lamb_nova": return "【花冠小羊机制觉醒】晨曦星柱降临时触发全图磁吸脉冲，并赋予全队 2.5 秒圣光极速狂热！"
 	return ""
 
 func is_talent_unlocked(tid: String) -> bool:

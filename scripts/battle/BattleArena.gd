@@ -14,6 +14,8 @@ signal request_packs
 signal request_talents
 signal request_hub
 
+const BunnyUI := preload("res://scripts/ui/BunnyUI.gd")
+
 const VIEW_W := 540.0
 const VIEW_H := 960.0
 const WORLD_W := 1440.0
@@ -79,6 +81,10 @@ var _afterimages: Array[Dictionary] = []
 var _dust_puffs: Array[Dictionary] = []
 var _particles: Array[Dictionary] = []
 var _float_texts: Array[Dictionary] = []
+var _lava_pools: Array[Dictionary] = []
+var _phantom_clones: Array[Dictionary] = []
+var _radiant_haste_t: float = 0.0
+var _pixelfx_cd: Dictionary = {}
 
 # Handcrafted Sephiria Map Environment Data
 var _obstacles: Array[Dictionary] = []
@@ -423,6 +429,10 @@ func start_run() -> void:
 	_dust_puffs.clear()
 	_particles.clear()
 	_float_texts.clear()
+	_lava_pools.clear()
+	_phantom_clones.clear()
+	_radiant_haste_t = 0.0
+	_pixelfx_cd.clear()
 
 	_stats = GameState.compute_stats()
 	_duration = float(_stats["run_duration"])
@@ -537,6 +547,15 @@ func _spawn_vfx_anim(row: int, pos: Vector2, rot: float, sc: float, dur: float, 
 		"tint": tint,
 	})
 
+func _spawn_mech_pixelfx(key: String, effect_id: String, pos: Vector2, scale_fac: float = 2.4, palette_name: String = "", speed: float = 1.15, min_gap: float = 0.16) -> void:
+	var last_t: float = float(_pixelfx_cd.get(key, -99.0))
+	if _elapsed - last_t < min_gap:
+		return
+	_pixelfx_cd[key] = _elapsed
+	var fx := BunnyUI.spawn_pixelfx(self, effect_id, pos, scale_fac, palette_name, speed)
+	if fx != null:
+		fx.z_index = 18
+
 # ==============================================================================
 # FLOATING VIRTUAL JOYSTICK + WASD INPUT
 # ==============================================================================
@@ -645,6 +664,8 @@ func _process(dt: float) -> void:
 
 	if _speed_boost_t > 0.0:
 		_speed_boost_t = maxf(0.0, _speed_boost_t - dt)
+	if _radiant_haste_t > 0.0:
+		_radiant_haste_t = maxf(0.0, _radiant_haste_t - dt)
 
 	# Combine Virtual Joystick + Keyboard WASD!
 	var kb_dir := _sample_keyboard_dir()
@@ -653,7 +674,7 @@ func _process(dt: float) -> void:
 		_joy_origin = _joy_origin.lerp(JOY_DEFAULT_POS, minf(1.0, dt * 12.0))
 		_joy_knob = _joy_origin + kb_dir * JOY_MAX_R * 0.85
 
-	var move_speed := PLAYER_BASE_SPEED * (1.48 if _speed_boost_t > 0.0 else 1.0)
+	var move_speed := PLAYER_BASE_SPEED * (1.48 if _speed_boost_t > 0.0 else 1.0) * (1.25 if _radiant_haste_t > 0.0 else 1.0)
 	var target_vel := input_vec * move_speed
 	_player_vel = _player_vel.lerp(target_vel, 1.0 - exp(-15.0 * dt))
 	if input_vec.length() > 0.05:
@@ -903,7 +924,8 @@ func _process(dt: float) -> void:
 
 	# All unlocked heroes auto-cast!
 	var frenzy := minf(0.60, float(_combo / 10) * float(_stats["frenzy_per_10"]))
-	var total_haste := float(_stats["attack_speed_mult"]) + frenzy
+	var radiant_bonus := 0.45 if _radiant_haste_t > 0.0 else 0.0
+	var total_haste := float(_stats["attack_speed_mult"]) + frenzy + radiant_bonus
 	for m in _squad:
 		m["cd"] = float(m["cd"]) - dt * total_haste
 		if float(m["cd"]) <= 0.0 and not _enemies.is_empty():
@@ -925,6 +947,7 @@ func _process(dt: float) -> void:
 
 	_step_projectiles(dt)
 	_step_fx(dt)
+	_step_mechanic_zones(dt)
 	_step_vfx_and_trails(dt)
 	_step_enemies(dt)
 	_step_orbs(dt)
@@ -1024,30 +1047,75 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 
 	match hid:
 		"bunny_knight":
-			var sr := 112.0 + stars * 10.0
+			var has_whirl := GameState.has_mechanic("mech_bunny_whirl")
+			var sr := (112.0 + stars * 10.0) + (26.0 if has_whirl else 0.0)
 			_spawn_vfx_anim(0, pos + Vector2.from_angle(base_ang) * 34.0, base_ang, sr / 44.0, 0.24)
-			if stars >= 4:
+			if stars >= 4 or has_whirl:
 				_spawn_vfx_anim(0, pos + Vector2.from_angle(base_ang + PI) * 30.0, base_ang + PI, sr / 48.0, 0.24, 0, 5, Color("#d6f5ff"))
+			if has_whirl:
+				_spawn_mech_pixelfx("bunny_whirl", "melee/spin-slash", pos, 2.5, "ice", 1.25, 0.22)
 			AudioManager.play_slash()
 			for e in _enemies.duplicate():
 				if not is_instance_valid(e) or e.hp <= 0: continue
 				var dist := pos.distance_to(e.position)
 				if dist <= sr + e.radius:
-					if absf(angle_difference(base_ang, pos.direction_to(e.position).angle())) <= 1.35 or stars >= 4 or dist < 52.0:
+					if has_whirl or absf(angle_difference(base_ang, pos.direction_to(e.position).angle())) <= 1.35 or stars >= 4 or dist < 52.0:
 						_damage_enemy(e, dmg, pos, 0.0)
 			if stars >= 2:
 				_projectiles.append({ "kind": "wave", "pos": pos, "vel": Vector2.from_angle(base_ang) * 440.0, "dmg": dmg * 0.75, "crit": 0.0, "radius": 30.0, "life": 0.68, "color": Color("#5cc8ff"), "hits": {}, "pierce": 3 + stars, "trail": [] })
+			if has_whirl:
+				_projectiles.append({
+					"kind": "boomerang_wave",
+					"pos": pos,
+					"vel": Vector2.from_angle(base_ang) * 490.0,
+					"dmg": dmg * 0.85,
+					"crit": 0.10,
+					"radius": 32.0,
+					"life": 1.15,
+					"return_t": 0.42,
+					"returning": false,
+					"spin": base_ang,
+					"color": Color("#8ce8ff"),
+					"hits": {},
+					"pierce": 99,
+					"trail": [],
+				})
 			return { "cast": true, "angle": base_ang }
 
 		"fox_ranger":
+			var has_shatter := GameState.has_mechanic("mech_fox_shatter")
 			var nr := 130.0 + stars * 16.0
 			_spawn_vfx_anim(1, pos, randf() * TAU, nr / 42.0, 0.34)
+			if has_shatter:
+				_spawn_mech_pixelfx("fox_shatter", "ice/frost-nova", pos, 2.4, "ice", 1.20, 0.25)
 			AudioManager.play_frost()
+			var shatter_hosts: Array[Vector2] = []
 			for e in _enemies.duplicate():
 				if not is_instance_valid(e) or e.hp <= 0: continue
 				if pos.distance_to(e.position) <= nr + e.radius:
+					var epos: Vector2 = e.position
 					e.apply_slow(2.2)
 					_damage_enemy(e, dmg, pos, 0.05)
+					if has_shatter and shatter_hosts.size() < 3:
+						shatter_hosts.append(epos)
+			if has_shatter:
+				for host_p in shatter_hosts:
+					var base_a := randf() * TAU
+					for si in range(4):
+						var sa := base_a + float(si) * (TAU * 0.25)
+						_projectiles.append({
+							"kind": "frost_shard",
+							"pos": host_p,
+							"vel": Vector2.from_angle(sa) * 420.0,
+							"dmg": dmg * 0.52,
+							"crit": 0.10,
+							"radius": 14.0,
+							"life": 0.78,
+							"color": Color("#a5f3fc"),
+							"hits": {},
+							"pierce": 1,
+							"trail": [],
+						})
 			if stars >= 2:
 				var bolts := 6 if stars >= 4 else 3
 				for i in range(bolts):
@@ -1056,6 +1124,7 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 			return { "cast": true, "angle": base_ang }
 
 		"owl_mage":
+			var has_overload := GameState.has_mechanic("mech_owl_overload")
 			var chains := 2 if stars >= 3 else 1
 			AudioManager.play_lightning()
 			for _c in range(chains):
@@ -1072,6 +1141,16 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 					_damage_enemy(nxt, dmg * pow(0.92, float(j)), pos, 0.05)
 				if pts.size() > 1:
 					_fx.append({ "kind": "lightning", "pts": pts, "life": 0.22, "max_life": 0.22 })
+					if has_overload:
+						var end_pos: Vector2 = pts[pts.size() - 1]
+						_spawn_mech_pixelfx("owl_overload", "arcane/mana-burst", end_pos, 2.3, "electric", 1.25, 0.22)
+						_fx.append({ "kind": "thunder_ring", "pos": end_pos, "radius": 96.0, "life": 0.36, "max_life": 0.36 })
+						_shake_trauma = minf(1.0, _shake_trauma + 0.16)
+						for oe in _enemies.duplicate():
+							if not is_instance_valid(oe) or oe.hp <= 0: continue
+							if oe.position.distance_to(end_pos) <= 96.0 + oe.radius:
+								oe.apply_slow(2.5)
+								_damage_enemy(oe, dmg * 0.85, end_pos, 0.12)
 			return { "cast": true, "angle": base_ang }
 
 		"cat_rogue":
@@ -1089,6 +1168,7 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 				var jitter := Vector2.ZERO if i == 0 else Vector2(randf_range(-80.0, 80.0), randf_range(-80.0, 80.0))
 				_fx.append({
 					"kind": "meteor",
+					"from_panda": true,
 					"sx": pos.x,
 					"sy": pos.y - 16.0,
 					"tx": clampf(pick.position.x + jitter.x, 70.0, WORLD_W - 70.0),
@@ -1102,6 +1182,7 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 			return { "cast": true, "angle": base_ang }
 
 		"lamb_oracle":
+			var has_nova := GameState.has_mechanic("mech_lamb_nova")
 			var beams := 3 if stars >= 4 else (2 if stars >= 2 else 1)
 			AudioManager.play_starbeam()
 			var near_list: Array[BattleEnemy] = []
@@ -1119,14 +1200,21 @@ func _cast_hero_skill(hid: String, pos: Vector2, stars: int) -> Dictionary:
 					if not is_instance_valid(e) or e.hp <= 0: continue
 					if e.position.distance_to(t.position) <= 70.0 + e.radius:
 						_damage_enemy(e, dmg, t.position, 0.15)
+			if has_nova:
+				_radiant_haste_t = maxf(_radiant_haste_t, 2.5)
+				for o in _orbs:
+					if is_instance_valid(o):
+						o.magnetized = true
+				_fx.append({ "kind": "radiant_pulse", "pos": _player_pos, "radius": 320.0, "life": 0.48, "max_life": 0.48 })
+				_spawn_mech_pixelfx("lamb_nova", "holy/heal-aoe", _player_pos, 2.7, "holy", 1.15, 0.35)
 			_shake_trauma = minf(1.0, _shake_trauma + 0.24)
 			return { "cast": true, "angle": base_ang }
 
 	return { "cast": false, "angle": 0.0 }
 
-func _damage_enemy(e: BattleEnemy, raw_dmg: float, from_pos: Vector2, extra_crit: float, allow_splash: bool = true) -> void:
+func _damage_enemy(e: BattleEnemy, raw_dmg: float, from_pos: Vector2, extra_crit: float, allow_splash: bool = true) -> bool:
 	if not is_instance_valid(e) or e.hp <= 0:
-		return
+		return false
 	var is_crit := randf() < (float(_stats["crit_chance"]) + extra_crit)
 	var dmg := maxi(1, int(round(raw_dmg * (float(_stats["crit_mult"]) if is_crit else 1.0))))
 	var e_pos := e.position
@@ -1171,6 +1259,7 @@ func _damage_enemy(e: BattleEnemy, raw_dmg: float, from_pos: Vector2, extra_crit
 			if not is_instance_valid(other) or other.hp <= 0 or other.enemy_id == e_uid: continue
 			if other.position.distance_to(e_pos) <= sr + other.radius:
 				_damage_enemy(other, float(dmg) * splash_ratio, e_pos, -1.0, false)
+	return is_crit
 
 func _on_enemy_died(e: BattleEnemy) -> void:
 	_kills += 1
@@ -1230,17 +1319,34 @@ func _step_projectiles(dt: float) -> void:
 	for i in range(_projectiles.size() - 1, -1, -1):
 		var p := _projectiles[i]
 		p["life"] = float(p["life"]) - dt
+		var kind := String(p["kind"])
 		var pos := Vector2(p["pos"]) + Vector2(p["vel"]) * dt
 		var vel := Vector2(p["vel"])
-		if p["kind"] == "dagger":
-			var near := _find_nearest_enemy(pos, 190.0, p["hits"])
+		if kind == "dagger" or kind == "frost_shard":
+			var seek_r := 230.0 if kind == "frost_shard" else 190.0
+			var turn_rate := 10.5 if kind == "frost_shard" else 8.0
+			var near := _find_nearest_enemy(pos, seek_r, p["hits"])
 			if near != null:
 				var desired := pos.direction_to(near.position) * vel.length()
-				vel = vel.lerp(desired, minf(1.0, dt * 8.0))
+				vel = vel.lerp(desired, minf(1.0, dt * turn_rate))
 				p["vel"] = vel
+		elif kind == "boomerang_wave":
+			p["spin"] = float(p["spin"]) + dt * 16.0
+			if not bool(p["returning"]):
+				p["return_t"] = float(p["return_t"]) - dt
+				if float(p["return_t"]) <= 0.0:
+					p["returning"] = true
+					p["hits"] = {}
+			else:
+				var to_home := _player_pos - pos
+				if to_home.length() <= 36.0:
+					p["life"] = 0.0
+				else:
+					vel = vel.lerp(to_home.normalized() * 540.0, minf(1.0, dt * 11.0))
+					p["vel"] = vel
 		var tr: Array = p["trail"]
 		tr.append(pos)
-		if tr.size() > 5:
+		if tr.size() > 6:
 			tr.pop_front()
 		p["pos"] = pos
 
@@ -1248,16 +1354,36 @@ func _step_projectiles(dt: float) -> void:
 			if not is_instance_valid(e) or e.hp <= 0 or p["hits"].has(e.enemy_id): continue
 			if pos.distance_to(e.position) <= float(p["radius"]) + e.radius:
 				p["hits"][e.enemy_id] = true
-				if p["kind"] == "icebolt": e.apply_slow(1.6)
-				if p["kind"] == "dagger":
-					_spawn_vfx_anim(3, e.position, randf() * TAU, 0.88, 0.20)
-				_damage_enemy(e, float(p["dmg"]), pos, float(p["crit"]))
+				var e_pos: Vector2 = e.position
+				if kind == "icebolt" or kind == "frost_shard":
+					e.apply_slow(1.8 if kind == "frost_shard" else 1.6)
+				if kind == "dagger":
+					_spawn_vfx_anim(3, e_pos, randf() * TAU, 0.88, 0.20)
+				var hit_crit := _damage_enemy(e, float(p["dmg"]), pos, float(p["crit"]))
+				if kind == "dagger" and hit_crit and GameState.has_mechanic("mech_cat_phantom"):
+					_trigger_cat_phantom_strike(e, e_pos, float(p["dmg"]) * 1.15)
 				p["pierce"] = int(p["pierce"]) - 1
 				if int(p["pierce"]) <= 0:
 					p["life"] = 0.0
 					break
-		if float(p["life"]) <= 0.0 or not WORLD_RECT.grow(80.0).has_point(pos):
+		if float(p["life"]) <= 0.0 or not WORLD_RECT.grow(100.0).has_point(pos):
 			_projectiles.remove_at(i)
+
+func _trigger_cat_phantom_strike(orig_target: BattleEnemy, fallback_pos: Vector2, bonus_dmg: float) -> void:
+	var strike_target: BattleEnemy = orig_target if (is_instance_valid(orig_target) and orig_target.hp > 0) else _find_nearest_enemy(fallback_pos, 165.0)
+	var strike_pos := strike_target.position if strike_target != null else fallback_pos
+	var side_dir := Vector2.from_angle(randf() * TAU)
+	var clone_pos := strike_pos + side_dir * 32.0
+	_phantom_clones.append({
+		"pos": clone_pos,
+		"target_pos": strike_pos,
+		"flip_x": side_dir.x > 0.0,
+		"life": 0.30,
+		"max_life": 0.30,
+	})
+	_spawn_mech_pixelfx("cat_phantom", "melee/claw-swipe", strike_pos, 2.2, "arcane", 1.35, 0.14)
+	if strike_target != null and is_instance_valid(strike_target) and strike_target.hp > 0:
+		_damage_enemy(strike_target, bonus_dmg, clone_pos, -1.0, false)
 
 func _step_fx(dt: float) -> void:
 	for i in range(_fx.size() - 1, -1, -1):
@@ -1273,6 +1399,18 @@ func _step_fx(dt: float) -> void:
 				if not is_instance_valid(e) or e.hp <= 0: continue
 				if e.position.distance_to(mp) <= float(f["radius"]) + e.radius:
 					_damage_enemy(e, float(f["dmg"]), mp, 0.12)
+			if bool(f.get("from_panda", false)) and GameState.has_mechanic("mech_panda_lava"):
+				_spawn_mech_pixelfx("panda_lava", "explosions/small-explosion", mp, 2.2, "lava", 1.15, 0.20)
+				if _lava_pools.size() >= 8:
+					_lava_pools.remove_at(0)
+				_lava_pools.append({
+					"pos": mp,
+					"radius": float(f["radius"]) * 0.90,
+					"life": 3.0,
+					"max_life": 3.0,
+					"tick_cd": 0.15,
+					"tick_dmg": float(f["dmg"]) * 0.30,
+				})
 			for k in range(18):
 				_particles.append({
 					"pos": mp,
@@ -1283,6 +1421,39 @@ func _step_fx(dt: float) -> void:
 				})
 		if float(f["life"]) <= 0.0:
 			_fx.remove_at(i)
+
+func _step_mechanic_zones(dt: float) -> void:
+	for i in range(_lava_pools.size() - 1, -1, -1):
+		var lp: Dictionary = _lava_pools[i]
+		lp["life"] = float(lp["life"]) - dt
+		if float(lp["life"]) <= 0.0:
+			_lava_pools.remove_at(i)
+			continue
+		lp["tick_cd"] = float(lp["tick_cd"]) - dt
+		if float(lp["tick_cd"]) <= 0.0:
+			lp["tick_cd"] = 0.38
+			var pos: Vector2 = lp["pos"]
+			var rad: float = float(lp["radius"])
+			var tdmg: float = float(lp["tick_dmg"])
+			for e in _enemies.duplicate():
+				if not is_instance_valid(e) or e.hp <= 0: continue
+				if e.position.distance_to(pos) <= rad + e.radius:
+					_damage_enemy(e, tdmg, pos, 0.0, false)
+			for _k in range(3):
+				var off := Vector2.from_angle(randf() * TAU) * randf_range(6.0, rad * 0.85)
+				_particles.append({
+					"pos": pos + off,
+					"vel": Vector2(randf_range(-18.0, 18.0), randf_range(-85.0, -40.0)),
+					"color": Color("#ffae35") if randf() > 0.45 else Color("#ff5a36"),
+					"size": 5.0,
+					"life": randf_range(0.22, 0.38),
+				})
+
+	for i in range(_phantom_clones.size() - 1, -1, -1):
+		var cl: Dictionary = _phantom_clones[i]
+		cl["life"] = float(cl["life"]) - dt
+		if float(cl["life"]) <= 0.0:
+			_phantom_clones.remove_at(i)
 
 func _step_vfx_and_trails(dt: float) -> void:
 	for i in range(_vfx_anims.size() - 1, -1, -1):
@@ -1461,10 +1632,28 @@ func _draw() -> void:
 		var sz := 64.0 * sc
 		draw_texture_rect_region(_env_tex, Rect2(op.x - sz * 0.5, op.y - sz * 0.68, sz, sz), osrc)
 
-	# 7. Magnet Ring around player squad (glows mint when Breeze Boosted!)
+	# 6.5 Red Panda Awakening: Bubbling Pixel Lava Pools (3s ground scorch zones)
+	for lp in _lava_pools:
+		var lpos: Vector2 = lp["pos"]
+		if lpos.x < cam_tl.x - 100.0 or lpos.x > cam_br.x + 100.0 or lpos.y < cam_tl.y - 100.0 or lpos.y > cam_br.y + 100.0:
+			continue
+		var lrad: float = float(lp["radius"])
+		var la := clampf(float(lp["life"]) / 0.45, 0.0, 1.0)
+		var pulse := 1.0 + sin(_elapsed * 7.5 + lpos.x) * 0.04
+		draw_circle(lpos, lrad * pulse, Color(0.55, 0.12, 0.08, 0.55 * la))
+		draw_circle(lpos, lrad * 0.78 * pulse, Color(0.92, 0.34, 0.12, 0.65 * la))
+		draw_circle(lpos, lrad * 0.45 * pulse, Color(1.0, 0.68, 0.20, 0.60 * la))
+		draw_arc(lpos, lrad * pulse, 0.0, TAU, 28, Color(1.0, 0.84, 0.36, 0.78 * la), 3.0)
+		for bi in range(4):
+			var ba := _elapsed * 1.4 + float(bi) * (TAU * 0.25) + lpos.y * 0.02
+			var br := lrad * (0.28 + 0.42 * absf(sin(_elapsed * 2.2 + float(bi))))
+			var bp := lpos + Vector2.from_angle(ba) * br
+			draw_rect(Rect2(bp - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), Color(1.0, 0.94, 0.55, 0.85 * la))
+
+	# 7. Magnet Ring around player squad (glows gold when Radiant Haste active, mint when Breeze Boosted!)
 	var mag_r := float(_stats.get("magnet_radius", 96.0))
-	var ring_col := Color(0.55, 0.98, 0.85, 0.65) if _speed_boost_t > 0.0 else Color(1.0, 0.97, 0.80, 0.42)
-	draw_arc(_player_pos, mag_r, 0.0, TAU, 48, ring_col, 2.5)
+	var ring_col := Color(1.0, 0.86, 0.34, 0.82) if _radiant_haste_t > 0.0 else (Color(0.55, 0.98, 0.85, 0.65) if _speed_boost_t > 0.0 else Color(1.0, 0.97, 0.80, 0.42))
+	draw_arc(_player_pos, mag_r, 0.0, TAU, 48, ring_col, 3.2 if _radiant_haste_t > 0.0 else 2.5)
 
 	# 8. Hero Ground Shadows & Footstep Cozy Pixel Dust Puffs
 	for m in _squad:
@@ -1482,7 +1671,7 @@ func _draw() -> void:
 		draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src, Color(1.0, 1.0, 1.0, a * 0.82))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# 9. Pixel Afterimages
+	# 9. Pixel Afterimages & Cat Rogue Shadow Clones
 	for ai in _afterimages:
 		var a := clampf(float(ai["life"]) / float(ai["max_life"]), 0.0, 1.0) * 0.45
 		var col: Color = ai["color"]
@@ -1492,25 +1681,50 @@ func _draw() -> void:
 		draw_texture_rect_region(_heroes_anim_tex, Rect2(-64.0, -64.0, 128.0, 128.0), src, Color(col.r, col.g, col.b, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+	for cl in _phantom_clones:
+		var ca := clampf(float(cl["life"]) / maxf(0.01, float(cl["max_life"])), 0.0, 1.0)
+		var cpos: Vector2 = cl["pos"]
+		var tpos: Vector2 = cl["target_pos"]
+		draw_line(cpos, tpos, Color(0.76, 0.52, 1.0, ca * 0.85), 5.0)
+		draw_line(cpos, tpos, Color(1.0, 0.94, 1.0, ca * 0.90), 2.0)
+		var csrc := Rect2(4.0 * 128.0, 5.0 * 128.0, 128.0, 128.0)
+		var csx := -0.52 if bool(cl["flip_x"]) else 0.52
+		draw_set_transform(cpos, 0.0, Vector2(csx, 0.52))
+		draw_texture_rect_region(_heroes_anim_tex, Rect2(-64.0, -64.0, 128.0, 128.0), csrc, Color(0.74, 0.48, 1.0, ca * 0.85))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 	# 10. Projectiles
 	for p in _projectiles:
 		var pos: Vector2 = p["pos"]
 		var ang := Vector2(p["vel"]).angle()
 		var col: Color = p["color"]
+		var kind := String(p["kind"])
 		var tr: Array = p["trail"]
 		for ti in range(tr.size()):
 			var frac := float(ti + 1) / float(max(1, tr.size()))
 			var sz := 3.0 + frac * 5.0
 			draw_rect(Rect2(Vector2(tr[ti]) - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(col.r, col.g, col.b, frac * 0.55))
 
-		if p["kind"] == "wave":
+		if kind == "wave":
 			var src := Rect2(1.0 * VFX_FRAME_SIZE, 0.0, VFX_FRAME_SIZE, VFX_FRAME_SIZE)
 			draw_set_transform(pos, ang, Vector2(0.75, 0.75))
 			draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), src)
-		elif p["kind"] == "dagger":
+		elif kind == "boomerang_wave":
+			var bsrc := Rect2(1.0 * VFX_FRAME_SIZE, 0.0, VFX_FRAME_SIZE, VFX_FRAME_SIZE)
+			draw_set_transform(pos, float(p["spin"]), Vector2(0.86, 0.86))
+			draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), bsrc, Color("#b8f5ff"))
+			draw_set_transform(pos, float(p["spin"]) + PI, Vector2(0.72, 0.72))
+			draw_texture_rect_region(_vfx_tex, Rect2(-48.0, -48.0, 96.0, 96.0), bsrc, Color("#ffe885"))
+		elif kind == "dagger":
 			var src := Rect2(4.0 * 64.0, 0.0, 64.0, 64.0)
 			draw_set_transform(pos, ang, Vector2(0.62, 0.62))
 			draw_texture_rect_region(_weapons_tex, Rect2(-32.0, -32.0, 64.0, 64.0), src)
+		elif kind == "frost_shard":
+			draw_set_transform(pos, ang, Vector2.ONE)
+			var pts := PackedVector2Array([Vector2(12.0, 0.0), Vector2(0.0, -6.0), Vector2(-10.0, 0.0), Vector2(0.0, 6.0)])
+			draw_colored_polygon(pts, Color("#5ce1ff"))
+			var inner := PackedVector2Array([Vector2(8.0, 0.0), Vector2(0.0, -3.0), Vector2(-5.0, 0.0), Vector2(0.0, 3.0)])
+			draw_colored_polygon(inner, Color("#ffffff"))
 		else:
 			draw_set_transform(pos, ang, Vector2.ONE)
 			draw_rect(Rect2(-10.0, -5.0, 20.0, 10.0), Color("#188ad2"))
@@ -1518,7 +1732,7 @@ func _draw() -> void:
 			draw_rect(Rect2(-2.0, -2.0, 12.0, 4.0), Color("#ffffff"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# 11. Beams, Lightning Chains, Tossing Alchemy Flasks
+	# 11. Beams, Lightning Chains, Tossing Alchemy Flasks, Awakening Rings
 	for f in _fx:
 		var t := 1.0 - float(f["life"]) / maxf(0.01, float(f["max_life"]))
 		var alpha := maxf(0.0, 1.0 - t)
@@ -1534,6 +1748,21 @@ func _draw() -> void:
 					draw_polyline(poly, Color(0.07, 0.66, 0.58, alpha), 8.0)
 					draw_polyline(poly, Color(0.40, 0.97, 0.83, alpha), 5.0)
 					draw_polyline(poly, Color(1.0, 1.0, 1.0, alpha), 2.5)
+			"thunder_ring":
+				var tp: Vector2 = f["pos"]
+				var tr_r := float(f["radius"]) * (0.35 + 0.65 * (1.0 - pow(1.0 - t, 3.0)))
+				draw_circle(tp, tr_r, Color(0.24, 0.78, 1.0, alpha * 0.22))
+				draw_arc(tp, tr_r, 0.0, TAU, 32, Color(0.48, 0.95, 1.0, alpha * 0.92), 5.0)
+				draw_arc(tp, tr_r * 0.72, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, alpha * 0.85), 2.5)
+				if t < 0.45:
+					var sky_a := (1.0 - t / 0.45)
+					draw_line(tp + Vector2(0.0, -380.0), tp, Color(0.45, 0.94, 1.0, sky_a * 0.85), 10.0)
+					draw_line(tp + Vector2(0.0, -380.0), tp, Color(1.0, 1.0, 1.0, sky_a), 4.0)
+			"radiant_pulse":
+				var rp: Vector2 = f["pos"]
+				var rr := float(f["radius"]) * (0.15 + 0.85 * (1.0 - pow(1.0 - t, 2.0)))
+				draw_arc(rp, rr, 0.0, TAU, 48, Color(1.0, 0.86, 0.34, alpha * 0.85), 6.0)
+				draw_arc(rp, rr * 0.86, 0.0, TAU, 40, Color(1.0, 0.98, 0.82, alpha * 0.65), 2.5)
 			"meteor":
 				var mp := Vector2(float(f["tx"]), float(f["ty"]))
 				if not bool(f["impacted"]):
