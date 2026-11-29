@@ -1,79 +1,111 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>BunnyvillePackHeroes</title>
+		<title>兔村卡包英雄 · Bunnyville Pack Heroes</title>
+		<link rel="preload" href="index.js" as="script">
+		<link rel="preload" href="index.wasm" as="fetch" crossorigin>
+		<link rel="preload" href="index.pck" as="fetch" crossorigin>
 		<style>
 html, body, #canvas {
 	margin: 0;
 	padding: 0;
 	border: 0;
+	width: 100%;
+	height: 100%;
 }
-
 body {
-	color: white;
-	background-color: black;
+	color: #2b1812;
+	background: linear-gradient(180deg, #56b2ee 0%, #a5e0fc 52%, #fff2d4 100%);
 	overflow: hidden;
 	touch-action: none;
+	font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-
 #canvas {
 	display: block;
 }
-
 #canvas:focus {
 	outline: none;
 }
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
 #status {
-	background-color: #242424;
+	position: fixed;
+	inset: 0;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	visibility: hidden;
+	background: linear-gradient(180deg, #4ba6e8 0%, #8cd5fa 50%, #e9f7ed 78%, #f2e3c2 100%);
+	z-index: 99;
+	transition: opacity 0.25s ease;
 }
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
+.loader-card {
+	width: min(86vw, 360px);
+	background: #fff6df;
+	border: 4px solid #2b1812;
+	box-shadow: 0 8px 0 #2b1812, inset 0 4px 0 #ffffff, inset 0 -4px 0 #e6cc98;
+	padding: 22px 20px 20px;
 	text-align: center;
-	z-index: 1;
+	image-rendering: pixelated;
+}
+.bunny-badge {
+	width: 64px;
+	height: 64px;
+	margin: 0 auto 10px;
+	image-rendering: pixelated;
+	animation: hop 0.65s ease-in-out infinite alternate;
+}
+@keyframes hop {
+	from { transform: translateY(0px); }
+	to { transform: translateY(-8px); }
+}
+.title {
+	font-size: 20px;
+	font-weight: 800;
+	color: #2b1812;
+	letter-spacing: 1px;
+	margin-bottom: 4px;
+}
+.subtitle {
+	font-size: 12px;
+	color: #6e472b;
+	margin-bottom: 14px;
+}
+.bar-wrap {
+	width: 100%;
+	height: 20px;
+	background: #dfca9e;
+	border: 3px solid #2b1812;
+	box-sizing: border-box;
+	position: relative;
+	overflow: hidden;
+}
+#bar-fill {
+	height: 100%;
+	width: 4%;
+	background: linear-gradient(180deg, #7be05e 0%, #4ca83b 65%, #38852b 100%);
+	transition: width 0.12s linear;
+}
+#status-text {
+	margin-top: 10px;
+	font-size: 13px;
+	font-weight: 700;
+	color: #4d2e1b;
+}
+#status-tip {
+	margin-top: 6px;
+	font-size: 11px;
+	color: #876342;
+}
+#status-notice {
+	display: none;
+	margin-top: 12px;
+	background: #5b252c;
+	border: 3px solid #2b1812;
+	color: #fff6df;
+	padding: 10px 12px;
+	font-size: 12px;
+	line-height: 1.4;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -85,113 +117,84 @@ body {
 			Your browser does not support the canvas tag.
 		</canvas>
 
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
+		<noscript>请开启浏览器 JavaScript 后运行《兔村卡包英雄》。</noscript>
 
 		<div id="status">
-			<img id="status-splash" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
+			<div class="loader-card">
+				<img class="bunny-badge" src="index.icon.png" alt="Bunnyville">
+				<div class="title">◆ 兔村卡包英雄 ◆</div>
+				<div class="subtitle">32×32 像素爽刷 · 5层全息拆卡</div>
+				<div class="bar-wrap"><div id="bar-fill"></div></div>
+				<div id="status-text">正在加速拉取像素引擎...</div>
+				<div id="status-tip">首次加载后会本地缓存引擎，下次打开秒进！</div>
+				<div id="status-notice"></div>
+			</div>
 		</div>
 
+		<script>
+// Register lightweight WASM-caching Service Worker so repeat visits boot in ~1s!
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+	navigator.serviceWorker.register('./sw.js').catch(function () {});
+}
+		</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1946768,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":791168,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
 	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
+	const barFill = document.getElementById('bar-fill');
+	const statusText = document.getElementById('status-text');
 	const statusNotice = document.getElementById('status-notice');
-
 	let initializing = true;
-	let statusMode = '';
 
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
+	function hideStatus() {
+		if (!initializing) return;
+		initializing = false;
+		statusOverlay.style.opacity = '0';
+		statusOverlay.style.visibility = 'hidden';
+		setTimeout(function () {
+			if (statusOverlay && statusOverlay.parentNode) {
+				statusOverlay.remove();
+			}
+		}, 260);
 	}
 
 	function displayFailureNotice(err) {
 		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occured');
-		}
-		setStatusMode('notice');
+		statusNotice.textContent = (err instanceof Error) ? err.message : String(err || '启动失败');
+		statusNotice.style.display = 'block';
+		statusText.textContent = '加载遇到问题，请刷新重试';
 		initializing = false;
 	}
 
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				navigator.serviceWorker.getRegistration().then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			}).then(() => {
-				window.location.reload();
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
+		displayFailureNotice('浏览器缺少运行组件：' + missing.join(', '));
+		return;
 	}
+
+	engine.startGame({
+		'onProgress': function (current, total) {
+			if (current > 0 && total > 0) {
+				const pct = Math.min(99, Math.round((current / total) * 100));
+				barFill.style.width = Math.max(6, pct) + '%';
+				const curMB = (current / 1048576).toFixed(1);
+				const totMB = (total / 1048576).toFixed(1);
+				statusText.textContent = pct >= 98
+					? '像素世界初始化中...'
+					: ('加载像素引擎与资源 ' + pct + '% (' + curMB + ' / ' + totMB + ' MB)');
+			} else {
+				barFill.style.width = '92%';
+				statusText.textContent = '像素世界初始化中...';
+			}
+		},
+	}).then(function () {
+		barFill.style.width = '100%';
+		hideStatus();
+	}, displayFailureNotice);
 }());
 		</script>
 	</body>
