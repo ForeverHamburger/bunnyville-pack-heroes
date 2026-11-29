@@ -412,3 +412,73 @@ func apply_card_pull(hero_id: String, shards: int = 1) -> Dictionary:
 		"copies": int(prog["copies"]),
 		"needed": next_need,
 	}
+
+func preview_pack_pulls(pulls: Array[Dictionary]) -> Array[Dictionary]:
+	# Pure simulation on a copy of hero progress so 3D cards can be pre-built & shader-warmed before tear!
+	var sim_heroes: Dictionary = save_data["heroes"].duplicate(true)
+	var results: Array[Dictionary] = []
+	for pull in pulls:
+		var hid: String = String(pull["hero_id"])
+		var shards: int = int(pull["shards"])
+		var prog: Dictionary = sim_heroes[hid]
+		var is_new := false
+		var star_ups := 0
+		if not bool(prog["unlocked"]):
+			prog["unlocked"] = true
+			prog["stars"] = 1
+			prog["copies"] = maxi(0, shards - 1)
+			is_new = true
+		else:
+			prog["copies"] = int(prog["copies"]) + shards
+		while int(prog["stars"]) < MAX_STARS:
+			var need: int = STAR_THRESHOLDS[int(prog["stars"])]
+			if int(prog["copies"]) >= need:
+				prog["copies"] = int(prog["copies"]) - need
+				prog["stars"] = int(prog["stars"]) + 1
+				star_ups += 1
+			else:
+				break
+		var next_need: int = STAR_THRESHOLDS[int(prog["stars"])] if int(prog["stars"]) < MAX_STARS else 0
+		results.append({
+			"is_new": is_new,
+			"star_ups": star_ups,
+			"stars": int(prog["stars"]),
+			"copies": int(prog["copies"]),
+			"needed": next_need,
+		})
+	return results
+
+func apply_pack_pulls(pulls: Array[Dictionary]) -> Array[Dictionary]:
+	# Batched commit: applies all 3 pulls and calls save_game() ONCE!
+	var results: Array[Dictionary] = []
+	for pull in pulls:
+		var hid: String = String(pull["hero_id"])
+		var shards: int = int(pull["shards"])
+		var prog: Dictionary = save_data["heroes"][hid]
+		var is_new := false
+		var star_ups := 0
+		if not bool(prog["unlocked"]):
+			prog["unlocked"] = true
+			prog["stars"] = 1
+			prog["copies"] = maxi(0, shards - 1)
+			is_new = true
+		else:
+			prog["copies"] = int(prog["copies"]) + shards
+		while int(prog["stars"]) < MAX_STARS:
+			var need: int = STAR_THRESHOLDS[int(prog["stars"])]
+			if int(prog["copies"]) >= need:
+				prog["copies"] = int(prog["copies"]) - need
+				prog["stars"] = int(prog["stars"]) + 1
+				star_ups += 1
+			else:
+				break
+		var next_need: int = STAR_THRESHOLDS[int(prog["stars"])] if int(prog["stars"]) < MAX_STARS else 0
+		results.append({
+			"is_new": is_new,
+			"star_ups": star_ups,
+			"stars": int(prog["stars"]),
+			"copies": int(prog["copies"]),
+			"needed": next_need,
+		})
+	save_game()
+	return results

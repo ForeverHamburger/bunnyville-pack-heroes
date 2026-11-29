@@ -27,6 +27,7 @@ var _tab_buttons: Dictionary = {}
 var _tab_badges: Dictionary = {}
 
 func _ready() -> void:
+	BunnyUI.preload_all_vfx()
 	_build_persistent_chrome()
 	GameState.state_changed.connect(_refresh_chrome)
 	_switch_to("hub")

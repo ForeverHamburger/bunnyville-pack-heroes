@@ -430,14 +430,14 @@ func _on_upgrade_pressed() -> void:
 		var col: Color = t["color"]
 		var is_ks := bool(t.get("is_keystone", false))
 
-		# PixelFX burst right at the ignited star!
+		# PixelFX burst right at the ignited star (deduplicated via slot_tag so rapid upgrades never stack!)
 		if is_ks:
-			BunnyUI.spawn_pixelfx(_map_canvas, "holy/sunburst", origin, 2.5, "gold", 1.15)
-			BunnyUI.spawn_pixelfx(_map_canvas, "pickups/power-star", origin, 2.8, "holy", 1.05)
-			BunnyUI.spawn_pixelfx(_map_canvas, "ui/level-up", origin + Vector2(0.0, 12.0), 2.3, "gold", 1.1)
+			BunnyUI.spawn_pixelfx(_map_canvas, "holy/sunburst", origin, 2.3, "gold", 1.2, "talent_sun")
+			BunnyUI.spawn_pixelfx(_map_canvas, "pickups/power-star", origin, 2.4, "holy", 1.15, "talent_star")
+			BunnyUI.spawn_pixelfx(_map_canvas, "holy/feather-burst", origin, 2.0, "gold", 1.2, "talent_feather")
 			_shockwaves.append({ "pos": origin, "r": 16.0, "max_r": 115.0, "life": 0.55, "max_life": 0.55, "col": BunnyUI.GOLD_BRIGHT })
 		else:
-			BunnyUI.spawn_pixelfx(_map_canvas, "pickups/power-star", origin, 2.2, "", 1.15)
+			BunnyUI.spawn_pixelfx(_map_canvas, "pickups/power-star", origin, 2.0, "", 1.25, "talent_star")
 			_shockwaves.append({ "pos": origin, "r": 12.0, "max_r": 74.0, "life": 0.38, "max_life": 0.38, "col": col })
 
 		var spark_cnt := 36 if is_ks else 22

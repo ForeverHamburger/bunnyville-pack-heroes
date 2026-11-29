@@ -548,7 +548,7 @@ func _set_state(new_state: State) -> void:
 		_shop_stage_3d.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (_state == State.SHOP) else SubViewport.UPDATE_DISABLED
 	if _main_stage_3d != null:
 		_main_stage_3d.pack_root.visible = (_state == State.TEAR or _state == State.EJECTING)
-		_main_stage_3d.cards_root.visible = (_state == State.EJECTING or _state == State.STACK or _state == State.SUMMARY)
+		_main_stage_3d.cards_root.visible = (_state != State.SHOP)
 		if _main_stage_3d.viewport != null:
 			_main_stage_3d.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if (_state == State.SHOP) else SubViewport.UPDATE_ALWAYS
 
@@ -678,6 +678,18 @@ func _begin_tear(pack_idx: int) -> void:
 	_flip_yaw_cur = 0.0
 	_confetti.clear()
 
+	# PRE-BUILD & SHADER-WARM the 3 5-layer cards while the pack is still sealed
+	# so the exact tear-open moment (_trigger_eject) has ZERO SubViewport creation or shader compile stutter!
+	var preview_results := GameState.preview_pack_pulls(_rolled_cards)
+	_main_stage_3d.spawn_5layer_cards(_rolled_cards, preview_results)
+	for i in range(_main_stage_3d.card_nodes.size()):
+		var cn: Dictionary = _main_stage_3d.card_nodes[i]
+		var n: Node3D = cn["node"]
+		# Tucked tiny inside the opaque sealed pouch -> WebGL2 compiles shader & draws UPDATE_ONCE frames immediately!
+		n.position = Vector3(0.0, -0.18, -0.05)
+		n.scale = Vector3(0.01, 0.01, 0.01)
+		n.rotation = Vector3.ZERO
+
 	_set_state(State.TEAR)
 
 func _cancel_tear_refund() -> void:
@@ -701,21 +713,17 @@ func _trigger_eject() -> void:
 	_shake_t = 0.28
 	AudioManager.play_pack_burst()
 
-	# Apply pulls and spawn 3 TRUE 5-Layer 3D Thick Collector Cards tucked inside the pouch!
-	var results: Array[Dictionary] = []
-	for i in range(_rolled_cards.size()):
-		var pull: Dictionary = _rolled_cards[i]
-		results.append(GameState.apply_card_pull(String(pull["hero_id"]), int(pull["shards"])))
-	_main_stage_3d.spawn_5layer_cards(_rolled_cards, results)
-
-	for i in range(_main_stage_3d.card_nodes.size()):
+	# Batched commit (1 save_game instead of 3!) — cards are ALREADY built & shader-warmed!
+	var results := GameState.apply_pack_pulls(_rolled_cards)
+	for i in range(mini(_main_stage_3d.card_nodes.size(), results.size())):
 		var cn: Dictionary = _main_stage_3d.card_nodes[i]
+		cn["res"] = results[i]
 		var n: Node3D = cn["node"]
 		n.position = Vector3(0.0, -0.35 - float(i) * 0.04, -0.10 - float(i) * 0.12)
 		n.scale = Vector3(0.76, 0.76, 0.76)
 		n.rotation = Vector3.ZERO
 
-	# Authentic pixelfx-godot dual-buffer pixel art burst via BunnyUI.spawn_pixelfx!
+	# Authentic pre-baked GPU pixel art bursts (0ms CPU bake, preloaded in RAM!)
 	var pal := "gold" if _best_pack_rarity == "legendary" else ("arcane" if _best_pack_rarity == "epic" else "ice")
 	BunnyUI.spawn_pixelfx(_vfx_layer, "holy/sunburst", Vector2(270.0, 320.0), 3.6, pal, 1.1)
 	BunnyUI.spawn_pixelfx(_vfx_layer, "explosions/firework-burst", Vector2(270.0, 300.0), 3.0, pal, 1.2)
@@ -771,14 +779,14 @@ func _announce_current_stack_card() -> void:
 		_stage_badge_lbl.text = "❖ NEW 解锁新伙伴! ❖"
 		_stage_badge_lbl.add_theme_color_override("font_color", Color("#b83a74"))
 		_stage_badge_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#ffeef5"), BunnyUI.BERRY, 16))
-		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/feather-burst", Vector2(270.0, 420.0), 2.8, "gold", 1.1)
+		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/feather-burst", Vector2(270.0, 420.0), 2.6, "gold", 1.15, "card_badge_fx")
 	elif int(res["star_ups"]) > 0:
 		_stage_badge_lbl.text = "★ 伙伴升星进化! (%d★) ★" % int(res["stars"])
 		_stage_badge_lbl.add_theme_color_override("font_color", Color("#a66000"))
 		_stage_badge_pill.add_theme_stylebox_override("panel", BunnyUI.make_pill(Color("#fff6d4"), BunnyUI.GOLD, 16))
 		AudioManager.play_star_up()
-		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/sunburst", Vector2(270.0, 440.0), 3.4, "gold", 1.1)
-		BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", Vector2(270.0, 210.0), 2.6, "gold", 1.15)
+		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/sunburst", Vector2(270.0, 440.0), 3.2, "gold", 1.15, "card_badge_fx")
+		BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", Vector2(270.0, 210.0), 2.3, "gold", 1.2, "card_star_fx")
 	else:
 		var dbl := " (双倍!)" if bool(pull["doubled"]) else ""
 		if int(res["needed"]) > 0:
@@ -791,14 +799,14 @@ func _announce_current_stack_card() -> void:
 	AudioManager.play_card_flip(rkey)
 	if rkey == "legendary":
 		_shake_t = 0.26
-		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/holy-pillar", Vector2(270.0, 560.0), 3.9, "gold", 1.1)
-		BunnyUI.spawn_pixelfx(_vfx_layer, "arcane/star-fall", Vector2(270.0, 440.0), 3.6, "gold", 1.1)
-		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/sunburst", Vector2(270.0, 440.0), 3.2, "gold", 1.15)
+		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/holy-pillar", Vector2(270.0, 560.0), 3.6, "gold", 1.15, "card_rar_pillar")
+		BunnyUI.spawn_pixelfx(_vfx_layer, "arcane/star-fall", Vector2(270.0, 440.0), 3.2, "gold", 1.15, "card_rar_fx")
+		BunnyUI.spawn_pixelfx(_vfx_layer, "holy/sunburst", Vector2(270.0, 440.0), 3.0, "gold", 1.2, "card_rar_sun")
 	elif rkey == "epic":
 		_shake_t = 0.16
-		BunnyUI.spawn_pixelfx(_vfx_layer, "arcane/star-fall", Vector2(270.0, 440.0), 3.3, "arcane", 1.1)
+		BunnyUI.spawn_pixelfx(_vfx_layer, "arcane/star-fall", Vector2(270.0, 440.0), 3.0, "arcane", 1.15, "card_rar_fx")
 	elif rkey == "rare":
-		BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", Vector2(270.0, 440.0), 3.0, "ice", 1.2)
+		BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", Vector2(270.0, 440.0), 2.6, "ice", 1.25, "card_rar_fx")
 
 func _swipe_top_card(dir: Vector2) -> void:
 	var cnodes: Array[Dictionary] = _main_stage_3d.card_nodes

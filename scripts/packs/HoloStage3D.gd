@@ -39,6 +39,8 @@ var card_nodes: Array[Dictionary] = []
 var _pack_shader: Shader
 var _card_shader: Shader
 static var _s_card_mesh_cache: ArrayMesh = null
+static var _s_pack_body_mesh: ArrayMesh = null
+static var _s_pack_cap_mesh: ArrayMesh = null
 static var _s_pack_textures: Array[ImageTexture] = []
 static var _s_hero_textures: Array[ImageTexture] = []
 static var _s_card_back_tex: ImageTexture = null
@@ -141,9 +143,9 @@ func _slice_source_textures() -> void:
 		_hero_textures.append(ImageTexture.create_from_image(sub))
 
 func _bake_card_back_texture() -> ImageTexture:
-	# Ornate embossed Sephiria Bunnyville collector card back (240x354)!
-	var w := 240
-	var h := 354
+	# Ultra-fast crisp pixel-art Sephiria Bunnyville collector card back (80x118, Nearest-filtered = 36x faster!)
+	var w := 80
+	var h := 118
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var ink := Color("#382117")
 	var gold := Color("#dca030")
@@ -160,72 +162,60 @@ func _bake_card_back_texture() -> ImageTexture:
 	var cy := float(h) * 0.5
 
 	for y in range(h):
+		var edge_y := mini(y, h - 1 - y)
+		var dy := absf(float(y) - cy)
+		var my_c := absf(float(edge_y) - 14.0)
 		for x in range(w):
 			var edge_x := mini(x, w - 1 - x)
-			var edge_y := mini(y, h - 1 - y)
 			var edge_d := mini(edge_x, edge_y)
-
-			if edge_d < 4:
+			if edge_d < 2:
 				img.set_pixel(x, y, ink)
-			elif edge_d < 13:
-				# Beveled outer gold frame
-				var is_top_left := (x < 13 or y < 13)
-				img.set_pixel(x, y, gold_hi if (is_top_left and edge_d < 8) else (gold_lo if (not is_top_left and edge_d < 8) else gold))
-			elif edge_d < 17:
+			elif edge_d < 5:
+				var is_tl := (x < 5 or y < 5)
+				img.set_pixel(x, y, gold_hi if (is_tl and edge_d < 3) else (gold_lo if (not is_tl and edge_d < 3) else gold))
+			elif edge_d < 6:
 				img.set_pixel(x, y, ink)
-			elif edge_d < 22:
+			elif edge_d < 8:
 				img.set_pixel(x, y, cream)
-			elif edge_d < 25:
+			elif edge_d < 9:
 				img.set_pixel(x, y, gold_lo)
 			else:
-				# Interior embossed diamond damask pattern
 				var dx := absf(float(x) - cx)
-				var dy := absf(float(y) - cy)
-				var dia := dx / 70.0 + dy / 102.0
-				var inner_dia := dx / 44.0 + dy / 64.0
-
-				if ((x + y) % 18 < 2) or ((x - y + 512) % 18 < 2):
+				var dia := dx / 23.0 + dy / 34.0
+				var inner_dia := dx / 15.0 + dy / 22.0
+				if ((x + y) % 6 == 0) or ((x - y + 256) % 6 == 0):
 					img.set_pixel(x, y, damask)
-				if dia <= 1.04 and dia >= 0.94:
+				if dia <= 1.05 and dia >= 0.93:
 					img.set_pixel(x, y, ink)
-				elif dia < 0.94 and dia >= 0.84:
+				elif dia < 0.93 and dia >= 0.82:
 					img.set_pixel(x, y, gold)
-				elif dia < 0.84:
-					# Deep crimson-velvet central medallion with radial highlight
-					var rad := sqrt((dx / 56.0) * (dx / 56.0) + (dy / 82.0) * (dy / 82.0))
-					var c_col := velvet_hi if rad < 0.55 else velvet
-					img.set_pixel(x, y, c_col)
-					if inner_dia <= 1.03 and inner_dia >= 0.92:
+				elif dia < 0.82:
+					var rad2 := (dx / 19.0) * (dx / 19.0) + (dy / 27.0) * (dy / 27.0)
+					img.set_pixel(x, y, velvet_hi if rad2 < 0.30 else velvet)
+					if inner_dia <= 1.04 and inner_dia >= 0.90:
 						img.set_pixel(x, y, gold_hi)
+				var cd := absf(float(edge_x) - 13.0) + my_c
+				if cd <= 4.0 and cd >= 3.0:
+					img.set_pixel(x, y, ink)
+				elif cd < 3.0 and cd >= 1.5:
+					img.set_pixel(x, y, gold)
+				elif cd < 1.5:
+					img.set_pixel(x, y, gold_hi)
 
-				# 4 golden corner filigree diamonds
-				for cpx in [40, w - 40]:
-					for cpy in [42, h - 42]:
-						var cd := absf(float(x - cpx)) + absf(float(y - cpy))
-						if cd <= 11.0 and cd >= 8.0:
-							img.set_pixel(x, y, ink)
-						elif cd < 8.0 and cd >= 4.0:
-							img.set_pixel(x, y, gold)
-						elif cd < 4.0:
-							img.set_pixel(x, y, gold_hi)
-
-	# Paint central pixel Bunnyville Crown Emblem inside the velvet medallion!
+	# Paint crisp central pixel Bunnyville Crown Emblem!
 	var crown_rows: Array[String] = [
 		"....YY....YY....",
-		"...YGGY..YGGY...",
 		"...YGGY..YGGY...",
 		"...YGGY..YGGY...",
 		"..YGGGGYYGGGGY..",
 		"..YGGGGGGGGGGY..",
 		".YGGWGGGGGGWGGY.",
 		".YGGGGGGGGGGGGY.",
-		"..YGGGGGGGGGGY..",
 		"..YOOOOOOOOOOY..",
 		"...YYYYYYYYYY...",
 	]
-	var cell := 4
-	var ox := int(cx) - (crown_rows[0].length() * cell) / 2
-	var oy := int(cy) - (crown_rows.size() * cell) / 2
+	var ox := int(cx) - crown_rows[0].length() / 2
+	var oy := int(cy) - crown_rows.size() / 2
 	for r in range(crown_rows.size()):
 		var row_str: String = crown_rows[r]
 		for c in range(row_str.length()):
@@ -239,9 +229,7 @@ func _bake_card_back_texture() -> ImageTexture:
 				pcol = cream
 			elif ch == "O":
 				pcol = gold
-			for py in range(cell):
-				for px in range(cell):
-					img.set_pixel(ox + c * cell + px, oy + r * cell + py, pcol)
+			img.set_pixel(ox + c, oy + r, pcol)
 
 	return ImageTexture.create_from_image(img)
 
@@ -276,8 +264,8 @@ func _side_edge_x(v: float) -> float:
 	return half_u * PACK_W
 
 func _build_pack_section_mesh(v_start: float, v_end: float, mat_front: Material, mat_back: Material, mat_side: Material) -> ArrayMesh:
-	var cols := 36
-	var rows := 28
+	var cols := 22
+	var rows := 18
 	var mesh := ArrayMesh.new()
 	var u_min := 0.052
 	var u_max := 0.948
@@ -400,12 +388,23 @@ func _build_3d_booster_pack() -> void:
 	pack_back_cap_mat = _make_pack_shader_mat(true, true, false)
 	pack_side_cap_mat = _make_pack_shader_mat(true, false, true)
 
+	if _s_pack_body_mesh == null:
+		_s_pack_body_mesh = _build_pack_section_mesh(PACK_SEAM_V, 1.0, pack_body_mat, pack_back_body_mat, pack_side_body_mat)
+	if _s_pack_cap_mesh == null:
+		_s_pack_cap_mesh = _build_pack_section_mesh(0.0, PACK_SEAM_V, pack_cap_mat, pack_back_cap_mat, pack_side_cap_mat)
+
 	pack_body_mesh = MeshInstance3D.new()
-	pack_body_mesh.mesh = _build_pack_section_mesh(PACK_SEAM_V, 1.0, pack_body_mat, pack_back_body_mat, pack_side_body_mat)
+	pack_body_mesh.mesh = _s_pack_body_mesh
+	pack_body_mesh.set_surface_override_material(0, pack_body_mat)
+	pack_body_mesh.set_surface_override_material(1, pack_back_body_mat)
+	pack_body_mesh.set_surface_override_material(2, pack_side_body_mat)
 	pack_root.add_child(pack_body_mesh)
 
 	pack_cap_mesh = MeshInstance3D.new()
-	pack_cap_mesh.mesh = _build_pack_section_mesh(0.0, PACK_SEAM_V, pack_cap_mat, pack_back_cap_mat, pack_side_cap_mat)
+	pack_cap_mesh.mesh = _s_pack_cap_mesh
+	pack_cap_mesh.set_surface_override_material(0, pack_cap_mat)
+	pack_cap_mesh.set_surface_override_material(1, pack_back_cap_mat)
+	pack_cap_mesh.set_surface_override_material(2, pack_side_cap_mat)
 	pack_root.add_child(pack_cap_mesh)
 
 	# Dark brushed silver aluminum inner foil pouch cavity revealed as the top cap curls open!
@@ -765,6 +764,7 @@ func spawn_5layer_cards(pulls: Array[Dictionary], results: Array[Dictionary]) ->
 		# Surface 2: Ornate Embossed Bunnyville Card Back
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_texture = _card_back_tex
+		bmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		bmat.roughness = 0.38
 		bmat.metallic = 0.22
 

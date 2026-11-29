@@ -157,6 +157,15 @@ static func _ensure_vfx_loaded() -> void:
 	if typeof(parsed) == TYPE_DICTIONARY:
 		_vfx_manifest = parsed
 
+static func preload_all_vfx() -> void:
+	_ensure_vfx_loaded()
+	for key in _vfx_manifest.keys():
+		if not _vfx_textures.has(key):
+			var info: Dictionary = _vfx_manifest[key]
+			var tex: Texture2D = load(String(info["path"]))
+			if tex != null:
+				_vfx_textures[key] = tex
+
 static func _palette_tint(palette_name: String) -> Color:
 	match palette_name:
 		"gold": return Color("#fff2c2")
@@ -166,16 +175,27 @@ static func _palette_tint(palette_name: String) -> Color:
 		"fire": return Color("#ffd0a8")
 		_: return Color.WHITE
 
-static func spawn_pixelfx(parent: Node, effect_id: String, pos: Vector2, scale_fac: float = 2.6, palette_name: String = "", speed: float = 1.0) -> Node2D:
+static func spawn_pixelfx(parent: Node, effect_id: String, pos: Vector2, scale_fac: float = 2.6, palette_name: String = "", speed: float = 1.0, slot_tag: String = "") -> Node2D:
 	if parent == null:
 		return null
 	_ensure_vfx_loaded()
 	var key := effect_id
 	if not _vfx_manifest.has(key):
-		# Map legacy/unlisted IDs cleanly to baked sunburst/power-star
 		key = "pickups/power-star"
 	if not _vfx_manifest.has(key):
 		return null
+
+	# Strict deduplication: replace any active VFX sharing slot_tag OR same effect near same position!
+	for ch in parent.get_children():
+		if not is_instance_valid(ch) or ch.is_queued_for_deletion():
+			continue
+		if not ch.has_meta("vfx_key"):
+			continue
+		var same_slot := (not slot_tag.is_empty()) and String(ch.get_meta("vfx_slot", "")) == slot_tag
+		var same_spot := String(ch.get_meta("vfx_key", "")) == key and (ch is Node2D) and (ch as Node2D).position.distance_to(pos) <= 64.0
+		if same_slot or same_spot:
+			ch.queue_free()
+
 	var info: Dictionary = _vfx_manifest[key]
 	var tex: Texture2D = _vfx_textures.get(key, null)
 	if tex == null:
@@ -184,6 +204,9 @@ static func spawn_pixelfx(parent: Node, effect_id: String, pos: Vector2, scale_f
 			return null
 		_vfx_textures[key] = tex
 	var fx: Sprite2D = BakedFx2DScript.new()
+	fx.set_meta("vfx_key", key)
+	if not slot_tag.is_empty():
+		fx.set_meta("vfx_slot", slot_tag)
 	var smul := float(info.get("scale_mul", 1.0))
 	fx.call(
 		"play_baked",

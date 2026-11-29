@@ -321,14 +321,16 @@ func _compute_squad_power() -> int:
 
 func _select_stage(idx: int) -> void:
 	var clamped := clampi(idx, 0, STAGES.size() - 1)
+	if clamped == _selected_stage:
+		return
 	_selected_stage = clamped
 	_stage_flash_t = 0.55
 	AudioManager.play_click()
 	var stg: Dictionary = STAGES[clamped]
 	var sp: Vector2 = stg["pos"]
 	var pal: String = String(stg["fx_pal"])
-	BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", sp + Vector2(0.0, -14.0), 2.5, pal, 1.2)
-	BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", sp + Vector2(0.0, 2.0), 2.2, "gold", 1.3)
+	BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/power-star", sp + Vector2(0.0, -14.0), 2.3, pal, 1.25, "stage_star")
+	BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", sp + Vector2(0.0, 2.0), 2.0, "gold", 1.35, "stage_burst")
 	# Immediately trigger a lively celebratory flourish from lead hero on vanguard island!
 	_trigger_hero_drill(0)
 	_refresh()
@@ -351,10 +353,13 @@ func _gui_input(event: InputEvent) -> void:
 		for entry in _last_hero_rects:
 			var r: Rect2 = entry["rect"]
 			if r.has_point(pos):
+				if _drill_timer > 0.12:
+					accept_event()
+					return
 				var idx: int = int(entry["idx"])
 				AudioManager.play_click()
 				_trigger_hero_drill(idx)
-				BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", r.get_center() + Vector2(0.0, -6.0), 2.1, "gold", 1.35)
+				BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", r.get_center() + Vector2(0.0, -6.0), 2.0, "gold", 1.35, "hero_tap")
 				accept_event()
 				return
 

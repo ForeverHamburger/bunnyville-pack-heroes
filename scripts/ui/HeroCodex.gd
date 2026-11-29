@@ -103,7 +103,8 @@ func _spawn_inspector_skill_fx() -> void:
 		world_center + Vector2(6.0, -4.0),
 		float(fx_info["scale"]),
 		String(fx_info["pal"]),
-		1.2
+		1.2,
+		"codex_preview"
 	)
 
 func _build_ui() -> void:
@@ -140,11 +141,13 @@ func _build_ui() -> void:
 		var card_pos := btn.position
 		var card_sz := btn.size
 		btn.pressed.connect(func() -> void:
+			if _selected_id == hid:
+				return
 			AudioManager.play_click()
 			_selected_id = hid
 			_refresh()
 			_trigger_inspector_preview()
-			BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", card_pos + card_sz * 0.5, 2.0, "gold", 1.35)
+			BunnyUI.spawn_pixelfx(_vfx_layer, "pickups/collect-burst", card_pos + card_sz * 0.5, 1.8, "gold", 1.35, "codex_card")
 		)
 		add_child(btn)
 		_card_btns[hid] = btn
