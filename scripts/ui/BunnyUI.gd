@@ -4,8 +4,6 @@ extends RefCounted
 ## Unified Sephiria / World Flipper Cozy Pixel-Fantasy UI Design System!
 ## Shared across Main chrome, Hub Stage Select, 3D Pack Opener, Constellation Talent Tree & Hero Codex.
 
-const PixelFx2DScript := preload("res://addons/pixelfx/nodes/pixel_fx_2d.gd")
-
 # Core Palette Tokens (Warm Cozy Sephiria + World Flipper Vibrance)
 const INK := Color("#382117")
 const INK_SOFT := Color("#6b4934")
@@ -139,17 +137,66 @@ static func make_progress_bar(fill_col: Color, bg_col: Color = Color("#e5d5b3"))
 	bar.add_theme_stylebox_override("fill", f)
 	return bar
 
+const BakedFx2DScript := preload("res://scripts/ui/BakedFx2D.gd")
+
+static var _vfx_manifest: Dictionary = {}
+static var _vfx_textures: Dictionary = {}
+static var _vfx_loaded: bool = false
+
+static func _ensure_vfx_loaded() -> void:
+	if _vfx_loaded:
+		return
+	_vfx_loaded = true
+	var mpath := "res://assets/vfx_baked/manifest.json"
+	if not FileAccess.file_exists(mpath):
+		return
+	var f := FileAccess.open(mpath, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY:
+		_vfx_manifest = parsed
+
+static func _palette_tint(palette_name: String) -> Color:
+	match palette_name:
+		"gold": return Color("#fff2c2")
+		"holy": return Color("#fff8d6")
+		"ice": return Color("#c9f2ff")
+		"arcane": return Color("#eac7ff")
+		"fire": return Color("#ffd0a8")
+		_: return Color.WHITE
+
 static func spawn_pixelfx(parent: Node, effect_id: String, pos: Vector2, scale_fac: float = 2.6, palette_name: String = "", speed: float = 1.0) -> Node2D:
 	if parent == null:
 		return null
-	var fx: Node2D = PixelFx2DScript.new()
-	fx.set("effect", effect_id)
-	fx.set("mode", 0) # Mode.BAKED
-	fx.set("free_when_done", true)
-	fx.set("speed_scale", speed)
-	if not palette_name.is_empty():
-		fx.set("palette_preset", palette_name)
+	_ensure_vfx_loaded()
+	var key := effect_id
+	if not _vfx_manifest.has(key):
+		# Map legacy/unlisted IDs cleanly to baked sunburst/power-star
+		key = "pickups/power-star"
+	if not _vfx_manifest.has(key):
+		return null
+	var info: Dictionary = _vfx_manifest[key]
+	var tex: Texture2D = _vfx_textures.get(key, null)
+	if tex == null:
+		tex = load(String(info["path"]))
+		if tex == null:
+			return null
+		_vfx_textures[key] = tex
+	var fx: Sprite2D = BakedFx2DScript.new()
+	var smul := float(info.get("scale_mul", 1.0))
+	fx.call(
+		"play_baked",
+		tex,
+		int(info["n"]),
+		int(info.get("cols", int(info["n"]))),
+		int(info.get("rows", 1)),
+		float(info["fps"]),
+		Vector2(float(info["ox"]), float(info["oy"])),
+		speed,
+		_palette_tint(palette_name)
+	)
 	fx.position = pos
-	fx.scale = Vector2(scale_fac, scale_fac)
+	fx.scale = Vector2(scale_fac * smul, scale_fac * smul)
 	parent.add_child(fx)
 	return fx

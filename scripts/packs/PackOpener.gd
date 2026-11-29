@@ -225,7 +225,7 @@ func _build_shop_ui() -> void:
 	_shop_stage_3d.position = Vector2(0, 6)
 	_shop_stage_3d.size = Vector2(214, 326)
 	stage_bg.add_child(_shop_stage_3d)
-	_shop_stage_3d.setup(Vector2i(428, 652), 5.25)
+	_shop_stage_3d.setup(Vector2i(268, 408), 5.25)
 	_shop_stage_3d.cards_root.visible = false
 	_shop_stage_3d.set_pack_tear(0.0)
 
@@ -375,7 +375,7 @@ func _build_stage_ui() -> void:
 	_main_stage_3d.size = Vector2(VIEW_W, VIEW_H)
 	_main_stage_3d.z_index = 5
 	_stage_root.add_child(_main_stage_3d)
-	_main_stage_3d.setup(Vector2i(1080, 1920), MAIN_CAM_DIST)
+	_main_stage_3d.setup(Vector2i(540, 960), MAIN_CAM_DIST)
 
 	# Foreground UI Labels & Buttons (always crisp on top!)
 	var ui_front := Control.new()
@@ -544,9 +544,13 @@ func _set_state(new_state: State) -> void:
 	_inspect_flip_btn.visible = (_state == State.SUMMARY and _inspect_idx >= 0)
 	_inspect_close_btn.visible = (_state == State.SUMMARY and _inspect_idx >= 0)
 
+	if _shop_stage_3d != null and _shop_stage_3d.viewport != null:
+		_shop_stage_3d.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (_state == State.SHOP) else SubViewport.UPDATE_DISABLED
 	if _main_stage_3d != null:
 		_main_stage_3d.pack_root.visible = (_state == State.TEAR or _state == State.EJECTING)
 		_main_stage_3d.cards_root.visible = (_state == State.EJECTING or _state == State.STACK or _state == State.SUMMARY)
+		if _main_stage_3d.viewport != null:
+			_main_stage_3d.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if (_state == State.SHOP) else SubViewport.UPDATE_ALWAYS
 
 	modal_active_changed.emit(_state != State.SHOP)
 

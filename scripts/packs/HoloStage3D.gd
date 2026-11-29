@@ -38,6 +38,10 @@ var card_nodes: Array[Dictionary] = []
 
 var _pack_shader: Shader
 var _card_shader: Shader
+static var _s_card_mesh_cache: ArrayMesh = null
+static var _s_pack_textures: Array[ImageTexture] = []
+static var _s_hero_textures: Array[ImageTexture] = []
+static var _s_card_back_tex: ImageTexture = null
 var _card_mesh_cache: ArrayMesh
 var _pack_textures: Array[ImageTexture] = []
 var _hero_textures: Array[ImageTexture] = []
@@ -49,14 +53,24 @@ func setup(vp_size: Vector2i, cam_dist: float = 4.65) -> void:
 	_pack_shader = load(PACK_SHADER_PATH)
 	_card_shader = load(CARD_SHADER_PATH)
 
-	_slice_source_textures()
-	_card_back_tex = _bake_card_back_texture()
-	_card_mesh_cache = _build_thick_card_mesh(CARD_W, CARD_H, CARD_THICK, 0.11)
+	if _s_pack_textures.is_empty():
+		_slice_source_textures()
+		_s_pack_textures = _pack_textures
+		_s_hero_textures = _hero_textures
+	else:
+		_pack_textures = _s_pack_textures
+		_hero_textures = _s_hero_textures
+	if _s_card_back_tex == null:
+		_s_card_back_tex = _bake_card_back_texture()
+	_card_back_tex = _s_card_back_tex
+	if _s_card_mesh_cache == null:
+		_s_card_mesh_cache = _build_thick_card_mesh(CARD_W, CARD_H, CARD_THICK, 0.11)
+	_card_mesh_cache = _s_card_mesh_cache
 
 	viewport = SubViewport.new()
 	viewport.size = vp_size
 	viewport.transparent_bg = true
-	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
 	viewport.own_world_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
@@ -584,7 +598,7 @@ func _create_layer4_cutout_frame_vp(pull: Dictionary, pull_res: Dictionary) -> S
 	var vp := SubViewport.new()
 	vp.size = Vector2i(304, 448)
 	vp.transparent_bg = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_frame_vp_pool.add_child(vp)
 
 	# 4 opaque parchment-metallic frame slabs surrounding the transparent diorama window [27..277] x [53..240]!
