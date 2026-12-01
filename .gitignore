@@ -1,8 +1,0 @@
-.godot/
-export_presets.cfg
-*.import
-*.translation
-.DS_Store
-build/
-dist/
-web_preview/
