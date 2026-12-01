@@ -1,0 +1,9 @@
+# Godot 4 cache & build artifacts
+.godot/
+build/
+*.translation
+*.import.tmp
+__pycache__/
+*.pyc
+.DS_Store
+tools/fusion_pixel_12px_full.otf
